@@ -718,29 +718,42 @@ def rag_groundedness(
                 ]
 
                 # results are recency-ordered; the freshness
-                # baseline is the newest result that actually covers
-                # the question's topic — not merely the newest
-                # retrieved document (a recent headline that merely
-                # mentions "league" is not evidence about the last
-                # final).
+                # baseline is the NEWEST of the BEST-COVERING
+                # results — not merely the newest retrieved
+                # document. A 2026 headline that mentions "Europa
+                # League final" covers 3/5 query terms but is not
+                # evidence about the Champions League final; the
+                # UCL final articles cover 4/5 and are.
                 from gateway.rag.qa import content_coverage
 
-                min_topic_coverage = float(
-                    os.getenv("RAG_MIN_ANSWER_COVERAGE", "0.5")
-                )
-
-                latest = next(
+                scored = [
                     (
-                        result
-                        for result in results
-                        if result.chunk.metadata.get("year")
-                        and content_coverage(
+                        content_coverage(
                             payload.query, result.chunk.text
-                        )
-                        >= min_topic_coverage
-                    ),
-                    None,
-                )
+                        ),
+                        result,
+                    )
+                    for result in results
+                    if result.chunk.metadata.get("year")
+                ]
+
+                latest = None
+
+                if scored:
+                    best_coverage = max(
+                        coverage for coverage, _ in scored
+                    )
+
+                    latest = max(
+                        (
+                            result
+                            for coverage, result in scored
+                            if coverage >= best_coverage * 0.8
+                        ),
+                        key=lambda result: result.chunk.metadata[
+                            "year"
+                        ],
+                    )
 
                 latest_year = (
                     latest.chunk.metadata.get("year") if latest else None
