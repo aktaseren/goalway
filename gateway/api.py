@@ -611,11 +611,15 @@ def rag_groundedness(
     """
     hallucination detection.
 
-    Checks an answer for groundedness either against retrieved
-    context for the query (when given) or against a provided answer
-    alone (returns unsupported claims against an empty context).
+    Each claim in the answer is verified against evidence retrieved
+    FOR THAT CLAIM (a claim is its own best search query) through
+    the same retrieve + rerank pipeline search uses; the query's own
+    retrieval serves as fallback.
     """
     require_permission(auth, "rag.search")
+
+    results = []
+    checked_documents: set[str] = set()
 
     if payload.query:
         results, _ = rag_service.search(
@@ -623,13 +627,60 @@ def rag_groundedness(
             top_k=payload.top_k,
         )
 
-        report = groundedness_report(payload.answer, results)
-        report["documents_checked"] = [
+        checked_documents.update(
             result.chunk.document_id for result in results
+        )
+
+    def retrieve_for_claim(claim: str) -> list:
+        retrieve_k = payload.top_k * int(
+            os.getenv("RAG_RERANK_CANDIDATES_MULTIPLIER", "4")
+        )
+
+        claim_results, _ = rag_service.search(
+            query=claim,
+            top_k=retrieve_k,
+        )
+
+        if RAG_RERANK_ENABLED and claim_results:
+            claim_results = create_reranker().rerank(
+                query=claim,
+                results=claim_results,
+                top_k=payload.top_k,
+            )
+
+        checked_documents.update(
+            result.chunk.document_id for result in claim_results
+        )
+
+        return claim_results
+
+    report = groundedness_report(
+        payload.answer,
+        results,
+        retrieve=retrieve_for_claim if payload.query else None,
+    )
+
+    report["documents_checked"] = sorted(checked_documents)
+
+    # Knowledge horizon: what the evidence actually covers, and a
+    # warning when a recency-intent question's answer may be stale.
+    if payload.query:
+        from gateway.rag.qa import (
+            has_recency_intent,
+            recency_warning,
+        )
+
+        years = [
+            result.chunk.metadata.get("year")
+            for result in results
+            if result.chunk.metadata.get("year")
         ]
-    else:
-        report = groundedness_report(payload.answer, [])
-        report["documents_checked"] = []
+
+        if years:
+            report["knowledge_horizon"] = max(years)
+
+            if has_recency_intent(payload.query):
+                report["recency_warning"] = recency_warning(max(years))
 
     GROUNDEDNESS_SCORE.observe(report["groundedness_score"])
 

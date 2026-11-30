@@ -1004,6 +1004,8 @@ $("gnd-check").onclick = async () => {
         ${badge(d.verdict.replace(/_/g, " "), verdictCls)}
         ${badge(`groundedness ${Math.round(d.groundedness_score * 100)}%`, verdictCls)}
         ${badge(`${d.supported_claims}/${d.total_claims} claims supported`, "gray")}
+        ${d.recency_warning ? badge("⚠ " + d.recency_warning, "red") : ""}
+        ${!d.recency_warning && d.knowledge_horizon ? badge(`evidence through ${d.knowledge_horizon}`, "yellow") : ""}
       </div>`;
     d.claims.forEach(c => {
       const div = document.createElement("div");
