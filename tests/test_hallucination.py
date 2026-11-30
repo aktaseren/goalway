@@ -254,11 +254,37 @@ def test_user_report_case_per_claim_retrieval(monkeypatch):
     # ...and the fabrication is unsupported, not 'partially'
     assert moon["status"] == "unsupported"
 
-    # 2/3 supported -> partially grounded, and the evidence used
-    # includes the 2024 final retrieved FOR the claim
-    assert data["verdict"] == "partially_grounded"
-    assert data["supported_claims"] == 2
+    # 2/3 supported at claim level, but the answer is STALE for a
+    # 'last final' question: the newest final is 2025 and the
+    # answer stops at 2024.
+    assert data["freshness"]["status"] == "stale"
+    assert data["freshness"]["answer_through"] == 2024
+    assert data["freshness"]["evidence_through"] == 2025
+    assert data["verdict"] == "stale_answer"
     assert "ucl-final-2024" in data["documents_checked"]
+
+    # an answer that reaches 2025 is not stale
+    current_answer = (
+        "Paris Saint-Germain won the 2025 Champions League final, "
+        "beating Inter Milan 5-0. Real Madrid beat Borussia "
+        "Dortmund 2-0 in the 2024 final."
+    )
+
+    response = client.post(
+        "/v1/rag/groundedness",
+        headers={"X-API-Key": "redhat-demo-key"},
+        json={
+            "query": "who won the last champions league final",
+            "answer": current_answer,
+        },
+    )
+
+    current = response.json()
+
+    assert current["verdict"] != "stale_answer"
+    assert "freshness" not in current or (
+        current["freshness"]["status"] != "stale"
+    )
 
 
 def test_empty_answer():

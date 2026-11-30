@@ -622,10 +622,30 @@ def rag_groundedness(
     checked_documents: set[str] = set()
 
     if payload.query:
+        # The query's evidence goes through the same pipeline as
+        # /v1/rag/search: candidate pool -> rerank -> (for recency
+        # queries) newest-first ordering.
+        retrieve_k = payload.top_k * int(
+            os.getenv("RAG_RERANK_CANDIDATES_MULTIPLIER", "4")
+        )
+
         results, _ = rag_service.search(
             query=payload.query,
-            top_k=payload.top_k,
+            top_k=retrieve_k,
         )
+
+        if RAG_RERANK_ENABLED and results:
+            results = create_reranker().rerank(
+                query=payload.query,
+                results=results,
+                top_k=payload.top_k,
+            )
+
+        from gateway.rag.qa import has_recency_intent as _has_recency
+        from gateway.rag.qa import _recency_order
+
+        if results and _has_recency(payload.query):
+            results = _recency_order(results)
 
         checked_documents.update(
             result.chunk.document_id for result in results
@@ -681,6 +701,58 @@ def rag_groundedness(
 
             if has_recency_intent(payload.query):
                 report["recency_warning"] = recency_warning(max(years))
+
+                # Freshness verdict — the user-facing point: for a
+                # "last/latest" question, an answer that stops short
+                # of the newest evidence is OUT OF DATE, however
+                # true its individual claims are. An answer about
+                # the 2023 and 2024 finals to "who won the last
+                # final" is wrong when the last final was 2025.
+                import re as _re
+
+                answer_years = [
+                    int(year)
+                    for year in _re.findall(
+                        r"\b(?:19|20)\d{2}\b", payload.answer
+                    )
+                ]
+
+                # results are recency-ordered for this query: the
+                # first result IS the newest relevant evidence.
+                latest = results[0]
+                latest_year = latest.chunk.metadata.get("year")
+
+                if (
+                    latest_year
+                    and answer_years
+                    and max(answer_years) < latest_year
+                ):
+                    latest_fact = latest.chunk.text.split(". ")[0]
+
+                    report["freshness"] = {
+                        "status": "stale",
+                        "answer_through": max(answer_years),
+                        "evidence_through": latest_year,
+                        "latest_document": latest.chunk.document_id,
+                        "latest_fact": latest_fact,
+                        "message": (
+                            f"The answer stops at "
+                            f"{max(answer_years)}, but the most "
+                            f"recent relevant information is from "
+                            f"{latest_year}: \"{latest_fact}\". For a "
+                            "'last/latest' question this answer is "
+                            "out of date."
+                        ),
+                    }
+
+                    report["verdict"] = "stale_answer"
+                    report["summary"] = (
+                        f"stale answer: covers up to "
+                        f"{max(answer_years)} but the latest "
+                        f"information is from {latest_year} "
+                        f"({report['supported_claims']}/"
+                        f"{report['total_claims']} claims supported)"
+                    )
 
     GROUNDEDNESS_SCORE.observe(report["groundedness_score"])
 
