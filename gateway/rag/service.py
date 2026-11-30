@@ -83,6 +83,39 @@ class RAGService:
         except Exception:
             return []
 
+    def latest_documents(
+        self,
+        sources: set[str] | None = None,
+        limit: int = 10,
+    ) -> list:
+        """
+        Newest dated chunks in the knowledge base, optionally
+        restricted to a set of sources (the live news feeds).
+        Sorted by publication date, descending.
+        """
+        chunks = self._chunks_cache
+
+        if sources:
+            chunks = [
+                chunk
+                for chunk in chunks
+                if chunk.metadata.get("source") in sources
+            ]
+
+        dated = [
+            chunk
+            for chunk in chunks
+            if chunk.metadata.get("published")
+        ]
+
+        # ISO dates (YYYY-MM-DD) sort correctly as strings
+        dated.sort(
+            key=lambda chunk: chunk.metadata["published"],
+            reverse=True,
+        )
+
+        return dated[:limit]
+
     def search(
         self,
         query: str,

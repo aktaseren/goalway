@@ -182,6 +182,12 @@
 <!-- ============ CHAT ============ -->
 <section id="chat" class="active">
   <div class="card">
+    <h3>📡 Latest from the live sources
+      <button id="chatnews-refresh" class="secondary" style="float:right; padding:3px 10px; font-size:12px">Fetch</button>
+    </h3>
+    <div id="chatnews-list"><div class="hint">Loading…</div></div>
+  </div>
+  <div class="card">
     <h3>Chat Completion — routed, cached, traced</h3>
     <div class="row">
       <div>
@@ -396,6 +402,73 @@ document.querySelectorAll("nav button").forEach(btn => {
   };
 });
 
+/* ---------------- chat news panel ---------------- */
+async function loadChatNews() {
+  const list = $("chatnews-list");
+
+  try {
+    const d = await api("GET", "/v1/news/latest?limit=10");
+
+    if (!d.news.length) {
+      list.innerHTML =
+        `<div class="hint">No live news yet — click <b>Fetch</b> to pull ` +
+        `today's headlines from BBC Sport, Sky Sports, CNN Sport and TRT Spor.</div>`;
+      return;
+    }
+
+    list.innerHTML = "";
+
+    d.news.forEach(item => {
+      const row = document.createElement("div");
+      row.className = "result";
+      row.style.padding = "8px 12px";
+      row.style.marginBottom = "6px";
+      row.style.cursor = "pointer";
+      row.title = "Ask the gateway about this story";
+
+      const source = (item.source || "?").replace(
+        "-football", "").replace("-sport", "");
+
+      const date = item.published || "";
+
+      row.innerHTML =
+        `<div class="head" style="margin-bottom:2px">
+           <span class="badge blue">${source}</span>
+           <span class="badge gray">${date}</span>
+         </div>
+         <div style="font-size:13px">${escapeHtml(item.text.split(". ")[0])}</div>`;
+
+      row.onclick = () => {
+        $("chat-input").value = `tell me more about this news: ${item.text.split(". ")[0]}`;
+        $("chat-input").focus();
+      };
+
+      list.appendChild(row);
+    });
+  } catch (err) {
+    list.innerHTML = `<div class="hint">News unavailable: ${err.message}</div>`;
+  }
+}
+
+$("chatnews-refresh").onclick = async () => {
+  const btn = $("chatnews-refresh");
+  btn.disabled = true;
+  btn.textContent = "…";
+
+  try {
+    await api("POST", "/v1/news/refresh", {});
+    await loadChatNews();
+    toast("Live news fetched");
+  } catch (err) {
+    toast("News fetch failed: " + err.message);
+  }
+
+  btn.disabled = false;
+  btn.textContent = "Fetch";
+};
+
+loadChatNews();
+
 /* ---------------- chat ---------------- */
 const chatLog = $("chat-log");
 $("chat-send").onclick = sendChat;
@@ -510,6 +583,7 @@ $("news-btn").onclick = async () => {
     status.innerHTML = `📡 <b>Live news refresh</b><br>${lines.map(l => "· " + l).join("<br>")}<br>` +
       `New items are searchable below — with real sources and dates.`;
     toast("Live news fetched");
+    loadChatNews();
   } catch (err) {
     status.textContent = "News fetch failed: " + err.message;
   }

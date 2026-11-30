@@ -169,3 +169,85 @@ def test_default_sources_configured():
     assert "sky-sports-football" in names
     assert "cnn-sport" in names
     assert "trt-spor" in names
+
+
+def test_news_latest_endpoint(monkeypatch):
+    """GET /v1/news/latest returns newest live-feed items only,
+    sorted by publication date, capped at the limit."""
+    from fastapi.testclient import TestClient
+
+    from gateway.main import app
+    from gateway.rag.models import DocumentChunk
+
+    class LatestRAG:
+        def __init__(self):
+            self.chunks = [
+                DocumentChunk(
+                    chunk_id=f"{i}",
+                    document_id=f"doc-{i}",
+                    text=f"News item {i}.",
+                    position=0,
+                    metadata={
+                        "source": "bbc-sport-football",
+                        "published": f"2026-11-{20 + i:02d}",
+                    },
+                )
+                for i in range(3)
+            ]
+            # a seed article with no feed source and no date
+            self.chunks.append(
+                DocumentChunk(
+                    chunk_id="seed",
+                    document_id="ucl-final-2023",
+                    text="Seed article.",
+                    position=0,
+                    metadata={"source": "demo", "year": 2023},
+                )
+            )
+
+        def latest_documents(self, sources=None, limit=10):
+            dated = [
+                c
+                for c in self.chunks
+                if c.metadata.get("published")
+                and c.metadata.get("source") in sources
+            ]
+            dated.sort(
+                key=lambda c: c.metadata["published"], reverse=True
+            )
+            return dated[:limit]
+
+    monkeypatch.setattr(api_module, "rag_service", LatestRAG())
+
+    client = TestClient(app)
+
+    response = client.get(
+        "/v1/news/latest?limit=2",
+        headers={"X-API-Key": "redhat-demo-key"},
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    # capped at limit, newest first, only live-feed items
+    assert len(data["news"]) == 2
+    assert data["news"][0]["published"] == "2026-11-22"
+    assert data["news"][1]["published"] == "2026-11-21"
+    assert all(
+        item["source"] == "bbc-sport-football" for item in data["news"]
+    )
+    assert "text" in data["news"][0]
+    assert "link" in data["news"][0]
+
+
+def test_news_latest_requires_auth():
+    from fastapi.testclient import TestClient
+
+    from gateway.main import app
+
+    client = TestClient(app)
+
+    response = client.get("/v1/news/latest")
+
+    assert response.status_code == 401

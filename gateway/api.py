@@ -441,6 +441,41 @@ def rag_search(
         recency_warning=recency_warning_text,
     )
 
+@rag_router.get("/v1/news/latest")
+def news_latest(
+    limit: int = 10,
+    auth: AuthContext = Depends(get_auth_context),
+):
+    """
+    The newest items from the live news sources (BBC Sport, Sky
+    Sports, CNN Sport, TRT Spor) — what the chat's rag model can
+    currently answer about.
+    """
+    require_permission(auth, "rag.search")
+
+    from gateway.news.sources import get_sources
+
+    source_names = {source["name"] for source in get_sources()}
+
+    chunks = rag_service.latest_documents(
+        sources=source_names,
+        limit=max(1, min(limit, 20)),
+    )
+
+    return {
+        "news": [
+            {
+                "document_id": chunk.document_id,
+                "text": chunk.text,
+                "source": chunk.metadata.get("source"),
+                "published": chunk.metadata.get("published"),
+                "link": chunk.metadata.get("link"),
+            }
+            for chunk in chunks
+        ]
+    }
+
+
 @rag_router.post("/v1/news/refresh")
 def news_refresh(
     auth: AuthContext = Depends(get_auth_context),
