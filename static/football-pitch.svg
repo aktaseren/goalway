@@ -1,0 +1,119 @@
+<svg viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="pitch" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b2413"/>
+      <stop offset="0.45" stop-color="#143f1f"/>
+      <stop offset="1" stop-color="#1a4f27"/>
+    </linearGradient>
+    <radialGradient id="floodlight" cx="0.5" cy="0.05" r="0.9">
+      <stop offset="0" stop-color="#d8f5dd" stop-opacity="0.14"/>
+      <stop offset="0.5" stop-color="#d8f5dd" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#d8f5dd" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ballShade" cx="0.38" cy="0.32" r="0.95">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.45" stop-color="#e8e8e4"/>
+      <stop offset="0.8" stop-color="#9fa19b"/>
+      <stop offset="1" stop-color="#5c5e58"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx="0.5" cy="0.5" r="0.75">
+      <stop offset="0" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="0.75" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.6"/>
+    </radialGradient>
+    <filter id="grassGrain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/>
+      <feColorMatrix in="n" type="matrix"
+        values="0 0 0 0 0.05  0 0 0 0 0.25  0 0 0 0 0.1  0 0 0 0.35 0"/>
+    </filter>
+    <filter id="dof" x="-5%" y="-5%" width="110%" height="110%">
+      <feGaussianBlur stdDeviation="2.2"/>
+    </filter>
+    <filter id="softShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+    <clipPath id="ballClip">
+      <circle cx="1380" cy="770" r="170"/>
+    </clipPath>
+  </defs>
+
+  <!-- pitch base -->
+  <rect width="1920" height="1080" fill="url(#pitch)"/>
+
+  <!-- mowing stripes in perspective -->
+  <g filter="url(#dof)" opacity="0.85">
+    <polygon points="-200,1080 30,500 88,500 -40,1080" fill="#0f3319"/>
+    <polygon points="-40,1080 88,500 138,500 56,1080" fill="#175226"/>
+    <polygon points="56,1080 138,500 189,500 152,1080" fill="#0f3a1c"/>
+    <polygon points="152,1080 189,500 240,500 262,1080" fill="#175226"/>
+    <polygon points="262,1080 240,500 292,500 380,1080" fill="#0f3a1c"/>
+    <polygon points="380,1080 292,500 344,500 505,1080" fill="#175226"/>
+    <polygon points="505,1080 344,500 397,500 636,1080" fill="#0f3a1c"/>
+    <polygon points="636,1080 397,500 450,500 772,1080" fill="#175226"/>
+    <polygon points="772,1080 450,500 503,500 912,1080" fill="#0f3a1c"/>
+    <polygon points="912,1080 503,500 557,500 1055,1080" fill="#175226"/>
+    <polygon points="1055,1080 557,500 610,500 1200,1080" fill="#0f3a1c"/>
+    <polygon points="1200,1080 610,500 663,500 1348,1080" fill="#175226"/>
+    <polygon points="1348,1080 663,500 716,500 1497,1080" fill="#0f3a1c"/>
+    <polygon points="1497,1080 716,500 769,500 1647,1080" fill="#175226"/>
+    <polygon points="1647,1080 769,500 822,500 1798,1080" fill="#0f3a1c"/>
+    <polygon points="1798,1080 822,500 875,500 1948,1080" fill="#175226"/>
+    <polygon points="1948,1080 875,500 930,500 2120,1080" fill="#0f3a1c"/>
+  </g>
+
+  <!-- pitch markings: center circle + touchlines -->
+  <g filter="url(#dof)" stroke="#e8f2e8" fill="none" opacity="0.28">
+    <ellipse cx="690" cy="505" rx="150" ry="24" stroke-width="4"/>
+    <line x1="-100" y1="1080" x2="440" y2="505" stroke-width="5"/>
+    <line x1="2000" y1="1080" x2="1000" y2="505" stroke-width="5"/>
+    <line x1="-100" y1="620" x2="2020" y2="620" stroke-width="2" opacity="0.5"/>
+  </g>
+
+  <!-- grass grain -->
+  <rect width="1920" height="1080" filter="url(#grassGrain)" opacity="0.5"/>
+
+  <!-- floodlight glow -->
+  <rect width="1920" height="1080" fill="url(#floodlight)"/>
+
+  <!-- ball shadow -->
+  <ellipse cx="1395" cy="945" rx="185" ry="32" fill="#020803" opacity="0.75" filter="url(#softShadow)"/>
+
+  <!-- the ball -->
+  <g>
+    <circle cx="1380" cy="770" r="170" fill="url(#ballShade)"/>
+    <g clip-path="url(#ballClip)">
+      <!-- central pentagon -->
+      <polygon points="1340,693 1401,723 1392,790 1325,802 1293,742"
+               fill="#151713"/>
+      <!-- seams from central pentagon to edge patches -->
+      <g stroke="#22251f" stroke-width="5" fill="none" stroke-linecap="round">
+        <line x1="1340" y1="693" x2="1328" y2="627"/>
+        <line x1="1401" y1="723" x2="1460" y2="691"/>
+        <line x1="1392" y1="790" x2="1440" y2="837"/>
+        <line x1="1325" y1="802" x2="1295" y2="862"/>
+        <line x1="1293" y1="742" x2="1226" y2="732"/>
+        <!-- seams between edge patches along the silhouette -->
+        <path d="M 1328,627 Q 1390,590 1460,691" stroke-width="4"/>
+        <path d="M 1460,691 Q 1505,750 1440,837" stroke-width="4"/>
+        <path d="M 1440,837 Q 1375,890 1295,862" stroke-width="4"/>
+        <path d="M 1295,862 Q 1235,820 1226,732" stroke-width="4"/>
+        <path d="M 1226,732 Q 1255,655 1328,627" stroke-width="4"/>
+      </g>
+      <!-- edge patches (clipped by the ball) -->
+      <g fill="#1a1c17">
+        <polygon points="1324,602 1354,614 1348,644 1316,645 1306,617"/>
+        <polygon points="1482,680 1505,703 1487,728 1458,717 1457,688"/>
+        <polygon points="1458,854 1480,876 1462,900 1436,886 1438,860"/>
+        <polygon points="1284,885 1310,893 1306,920 1278,918 1270,895"/>
+        <polygon points="1201,729 1226,719 1240,741 1224,762 1200,752"/>
+      </g>
+      <!-- specular highlight -->
+      <ellipse cx="1322" cy="688" rx="52" ry="38" fill="#ffffff" opacity="0.35" transform="rotate(-25 1322 688)"/>
+    </g>
+    <!-- silhouette rim -->
+    <circle cx="1380" cy="770" r="170" fill="none" stroke="#0a0c09" stroke-width="3" opacity="0.6"/>
+  </g>
+
+  <!-- vignette -->
+  <rect width="1920" height="1080" fill="url(#vignette)"/>
+</svg>

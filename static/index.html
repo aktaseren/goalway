@@ -29,13 +29,24 @@
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    background: var(--bg); color: var(--text);
+    color: var(--text);
     font-family: "Red Hat Text", "Inter", -apple-system, sans-serif;
     font-size: 14px; line-height: 1.5;
+    /* HD pitch background with a dark overlay so text stays
+       readable; fixed so it spans all tabs ("pages") */
+    background-image:
+      linear-gradient(rgba(13, 13, 13, 0.82), rgba(13, 13, 13, 0.93)),
+      url("/static/football-pitch.svg");
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+    background-color: var(--bg);
+    min-height: 100vh;
   }
   header {
     display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
-    padding: 14px 24px; background: var(--panel);
+    padding: 14px 24px; background: rgba(21, 21, 21, 0.82);
+    backdrop-filter: blur(10px);
     border-bottom: 2px solid var(--accent);
     position: sticky; top: 0; z-index: 10;
   }
@@ -95,7 +106,9 @@
   @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
 
   .card {
-    background: var(--panel); border: 1px solid var(--border);
+    background: rgba(31, 31, 31, 0.88);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
     border-radius: var(--radius); padding: 18px; margin-bottom: 20px;
   }
   .card h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em;

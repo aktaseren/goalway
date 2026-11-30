@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 import os
 
@@ -65,17 +66,26 @@ def startup_tasks():
         ).start()
 
 
-# built-in demo console (static/index.html)
+# built-in demo console (static/index.html) + its assets
+_STATIC_DIR = os.path.join(
+    os.path.dirname(__file__),
+    "..",
+    "static",
+)
+
+
 @app.get("/ui", include_in_schema=False)
 def demo_ui():
     return FileResponse(
-        os.path.join(
-            os.path.dirname(__file__),
-            "..",
-            "static",
-            "index.html",
-        )
+        os.path.join(_STATIC_DIR, "index.html")
     )
+
+
+app.mount(
+    "/static",
+    StaticFiles(directory=_STATIC_DIR),
+    name="static",
+)
 
 
 if __name__ == "__main__":
