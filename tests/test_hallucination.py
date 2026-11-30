@@ -246,10 +246,12 @@ def test_user_report_case_per_claim_retrieval(monkeypatch):
         c for c in data["claims"] if "moon" in c["claim"]
     )
 
-    # the TRUE claims are supported...
-    assert city["status"] == "supported"
-    assert madrid["status"] == "supported"
+    # the true claims about 2023/2024 are OUTDATED for a 'last
+    # final' question — true, but they do not answer it
+    assert city["status"] == "outdated"
+    assert madrid["status"] == "outdated"
     assert madrid["support"] > 0.7
+    assert "2024" in madrid["outdated_note"]
 
     # ...and the fabrication is unsupported, not 'partially'
     assert moon["status"] == "unsupported"
@@ -260,6 +262,10 @@ def test_user_report_case_per_claim_retrieval(monkeypatch):
     assert data["freshness"]["status"] == "stale"
     assert data["freshness"]["answer_through"] == 2024
     assert data["freshness"]["evidence_through"] == 2025
+    # question-level: NOTHING supports the answer
+    assert data["supported_claims"] == 0
+    assert data["outdated_claims"] == 2
+    assert data["groundedness_score"] == 0.0
     assert "Paris Saint-Germain" in data["freshness"]["expected_answer"]
     assert "does not answer the question" in data["freshness"]["message"]
     assert data["verdict"] == "stale_answer"

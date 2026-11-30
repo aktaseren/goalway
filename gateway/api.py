@@ -784,13 +784,57 @@ def rag_groundedness(
                     }
 
                     report["verdict"] = "stale_answer"
+
+                    # Question-level claim taxonomy: for a
+                    # 'last/latest' question, a claim only SUPPORTS
+                    # the answer if it is about the latest event.
+                    # True claims about earlier events are 'outdated'
+                    # — evidenced, but not an answer to this
+                    # question.
+                    outdated = 0
+
+                    for claim_result in report["claims"]:
+                        if claim_result["status"] != "supported":
+                            continue
+
+                        claim_years = [
+                            int(year)
+                            for year in _re.findall(
+                                r"\b(?:19|20)\d{2}\b",
+                                claim_result["claim"],
+                            )
+                        ]
+
+                        if claim_years and max(claim_years) < latest_year:
+                            claim_result["status"] = "outdated"
+                            claim_result["outdated_note"] = (
+                                f"true, but about "
+                                f"{max(claim_years)} — the question "
+                                f"asks about the latest "
+                                f"({latest_year})"
+                            )
+                            outdated += 1
+
+                    supported_now = sum(
+                        1
+                        for c in report["claims"]
+                        if c["status"] == "supported"
+                    )
+
+                    report["supported_claims"] = supported_now
+                    report["outdated_claims"] = outdated
+
+                    if report["claims"]:
+                        report["groundedness_score"] = round(
+                            supported_now / len(report["claims"]), 4
+                        )
+
                     report["summary"] = (
                         f"wrong answer: the last final was in "
                         f"{latest_year}, the answer stops at "
                         f"{max(answer_years)} "
-                        f"({report['supported_claims']}/"
-                        f"{report['total_claims']} claims "
-                        f"individually true)"
+                        f"({outdated} claims true but outdated, "
+                        f"{report['total_claims'] - supported_now - outdated} unsupported)"
                     )
 
     GROUNDEDNESS_SCORE.observe(report["groundedness_score"])
