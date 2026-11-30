@@ -217,3 +217,10 @@ labeled [`good first issue`](https://github.com/aktaseren/goalway/labels/good%20
 ## License
 
 Apache-2.0
+
+The UI background photograph ("Adidas soccer ball on a grass
+pitch") is by Peter Glaser, via
+[Unsplash](https://unsplash.com/photos/qWs_Wa1JrKM) /
+[Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Adidas_soccer_ball_on_a_grass_pitch_(Unsplash).jpg),
+dedicated to the public domain under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
