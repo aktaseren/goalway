@@ -717,10 +717,34 @@ def rag_groundedness(
                     )
                 ]
 
-                # results are recency-ordered for this query: the
-                # first result IS the newest relevant evidence.
-                latest = results[0]
-                latest_year = latest.chunk.metadata.get("year")
+                # results are recency-ordered; the freshness
+                # baseline is the newest result that actually covers
+                # the question's topic — not merely the newest
+                # retrieved document (a recent headline that merely
+                # mentions "league" is not evidence about the last
+                # final).
+                from gateway.rag.qa import content_coverage
+
+                min_topic_coverage = float(
+                    os.getenv("RAG_MIN_ANSWER_COVERAGE", "0.5")
+                )
+
+                latest = next(
+                    (
+                        result
+                        for result in results
+                        if result.chunk.metadata.get("year")
+                        and content_coverage(
+                            payload.query, result.chunk.text
+                        )
+                        >= min_topic_coverage
+                    ),
+                    None,
+                )
+
+                latest_year = (
+                    latest.chunk.metadata.get("year") if latest else None
+                )
 
                 if (
                     latest_year
