@@ -260,6 +260,8 @@ def test_user_report_case_per_claim_retrieval(monkeypatch):
     assert data["freshness"]["status"] == "stale"
     assert data["freshness"]["answer_through"] == 2024
     assert data["freshness"]["evidence_through"] == 2025
+    assert "Paris Saint-Germain" in data["freshness"]["expected_answer"]
+    assert "does not answer the question" in data["freshness"]["message"]
     assert data["verdict"] == "stale_answer"
     assert "ucl-final-2024" in data["documents_checked"]
 

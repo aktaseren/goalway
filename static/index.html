@@ -998,19 +998,31 @@ $("gnd-check").onclick = async () => {
       query: $("gnd-query").value,
       answer: $("gnd-answer").value,
     });
+    const stale = d.freshness?.status === "stale";
     const verdictCls = d.verdict === "grounded" ? "green"
       : d.verdict === "partially_grounded" ? "yellow" : "red";
     out.innerHTML = `
-      ${d.freshness?.status === "stale" ? `
-        <div class="error-msg" style="margin-bottom:14px">
-          ⚠ <b>Stale answer.</b> ${escapeHtml(d.freshness.message)}
+      ${stale ? `
+        <div class="error-msg" style="margin-bottom:12px">
+          ✖ <b>Wrong answer — out of date.</b> ${escapeHtml(d.freshness.message)}
+        </div>
+        <div class="result" style="margin-bottom:14px; border-left: 3px solid var(--accent)">
+          <div class="head" style="margin-bottom:4px">${badge("expected answer", "green")}</div>
+          <div style="font-size:13px">${escapeHtml(d.freshness.expected_answer)}</div>
         </div>` : ""}
       <div class="row" style="margin-bottom:14px">
-        ${badge(d.verdict.replace(/_/g, " "), verdictCls)}
-        ${badge(`groundedness ${Math.round(d.groundedness_score * 100)}%`, verdictCls)}
-        ${badge(`${d.supported_claims}/${d.total_claims} claims supported`, "gray")}
-        ${d.recency_warning ? badge("⚠ " + d.recency_warning, "red") : ""}
-        ${!d.recency_warning && d.knowledge_horizon ? badge(`evidence through ${d.knowledge_horizon}`, "yellow") : ""}
+        ${badge(
+          stale ? "wrong answer (out of date)" : d.verdict.replace(/_/g, " "),
+          verdictCls
+        )}
+        ${stale
+          ? badge(`${d.supported_claims}/${d.total_claims} claims individually true — but not the latest`, "gray")
+          : badge(`groundedness ${Math.round(d.groundedness_score * 100)}%`, verdictCls)}
+        ${!stale ? badge(`${d.supported_claims}/${d.total_claims} claims supported`, "gray") : ""}
+        ${stale
+          ? badge(`latest final: ${d.freshness.evidence_through}`, "yellow")
+          : d.recency_warning ? badge("⚠ " + d.recency_warning, "red")
+          : d.knowledge_horizon ? badge(`evidence through ${d.knowledge_horizon}`, "yellow") : ""}
       </div>`;
     d.claims.forEach(c => {
       const div = document.createElement("div");

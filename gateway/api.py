@@ -771,24 +771,26 @@ def rag_groundedness(
                         "answer_through": max(answer_years),
                         "evidence_through": latest_year,
                         "latest_document": latest.chunk.document_id,
-                        "latest_fact": latest_fact,
+                        "expected_answer": latest_fact,
                         "message": (
-                            f"The answer stops at "
-                            f"{max(answer_years)}, but the most "
-                            f"recent relevant information is from "
-                            f"{latest_year}: \"{latest_fact}\". For a "
-                            "'last/latest' question this answer is "
-                            "out of date."
+                            f"This answer does not answer the "
+                            f"question. The last final was in "
+                            f"{latest_year} and this answer stops "
+                            f"at {max(answer_years)} — it never "
+                            f"states who won the latest final. "
+                            f"Per the knowledge base: "
+                            f"\"{latest_fact}\""
                         ),
                     }
 
                     report["verdict"] = "stale_answer"
                     report["summary"] = (
-                        f"stale answer: covers up to "
-                        f"{max(answer_years)} but the latest "
-                        f"information is from {latest_year} "
+                        f"wrong answer: the last final was in "
+                        f"{latest_year}, the answer stops at "
+                        f"{max(answer_years)} "
                         f"({report['supported_claims']}/"
-                        f"{report['total_claims']} claims supported)"
+                        f"{report['total_claims']} claims "
+                        f"individually true)"
                     )
 
     GROUNDEDNESS_SCORE.observe(report["groundedness_score"])
