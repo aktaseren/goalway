@@ -441,6 +441,24 @@ def rag_search(
         recency_warning=recency_warning_text,
     )
 
+@rag_router.get("/v1/matches")
+def matches_week(
+    days: int = 7,
+    force: bool = False,
+    auth: AuthContext = Depends(get_auth_context),
+):
+    """
+    This week's football fixtures grouped by London date
+    (today / tomorrow / rest of the week), across the configured
+    leagues. Served from a 30-minute cache unless force=true.
+    """
+    require_permission(auth, "rag.search")
+
+    from gateway.matches import get_week_matches
+
+    return get_week_matches(days=days, force=force)
+
+
 @rag_router.get("/v1/news/latest")
 def news_latest(
     limit: int = 10,

@@ -12,6 +12,7 @@ import gateway.tools.github  # noqa: F401
 import gateway.tools.argocd  # noqa: F401
 import gateway.tools.gateway_tools  # noqa: F401
 import gateway.tools.news_tools  # noqa: F401
+import gateway.tools.match_tools  # noqa: F401
 
 __all__ = [
     "Tool",

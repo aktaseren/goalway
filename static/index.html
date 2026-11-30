@@ -77,9 +77,20 @@
   nav button.active { color: var(--text); border-bottom-color: var(--accent); }
   nav button:hover { color: var(--text); filter: none; }
 
-  main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  main { max-width: 1360px; margin: 0 auto; padding: 24px; }
   section { display: none; }
   section.active { display: block; }
+
+  /* three-panel chat dashboard: news | chat | fixtures */
+  .chat-layout {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr) 300px;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 1150px) { .chat-layout { grid-template-columns: 1fr; } }
+  .chat-col { min-width: 0; }
+  .chat-col .card { margin-bottom: 20px; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
   @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
 
@@ -185,14 +196,22 @@
 
 <!-- ============ CHAT ============ -->
 <section id="chat" class="active">
-  <div class="card">
-    <h3>📡 Latest from the live sources
-      <button id="chatnews-refresh" class="secondary" style="float:right; padding:3px 10px; font-size:12px">Fetch</button>
-    </h3>
-    <div id="chatnews-list"><div class="hint">Loading…</div></div>
-  </div>
-  <div class="card">
-    <h3>Chat Completion — routed, cached, traced</h3>
+  <div class="chat-layout">
+
+    <!-- left: live news -->
+    <div class="chat-col">
+      <div class="card">
+        <h3>📡 Latest from the live sources
+          <button id="chatnews-refresh" class="secondary" style="float:right; padding:3px 10px; font-size:12px">Fetch</button>
+        </h3>
+        <div id="chatnews-list"><div class="hint">Loading…</div></div>
+      </div>
+    </div>
+
+    <!-- middle: chat -->
+    <div class="chat-col">
+      <div class="card">
+        <h3>Chat Completion — routed, cached, traced</h3>
     <div class="row">
       <div>
         <label class="small">Model</label>
@@ -217,6 +236,20 @@
       which answers from the ingested knowledge base with citations (load the news in the RAG tab first).
       Greetings go to the cheap echo backend. Ask twice for a Redis
       <span class="badge blue">cache hit</span>.</div>
+      </div>
+    </div>
+
+    <!-- right: fixtures -->
+    <div class="chat-col">
+      <div class="card">
+        <h3>⚽ Matches this week
+          <button id="matches-refresh" class="secondary" style="float:right; padding:3px 10px; font-size:12px">Refresh</button>
+        </h3>
+        <div class="hint" style="margin-bottom:10px">Kick-off times in <b>London time</b></div>
+        <div id="matches-list" style="max-height:520px; overflow-y:auto"><div class="hint">Loading fixtures…</div></div>
+      </div>
+    </div>
+
   </div>
 </section>
 
@@ -472,6 +505,87 @@ $("chatnews-refresh").onclick = async () => {
 };
 
 loadChatNews();
+
+/* ---------------- fixtures panel ---------------- */
+const LEAGUE_SHORT = {
+  "eng.1": "PL", "uefa.champions": "UCL", "uefa.europa": "UEL",
+  "esp.1": "LaLiga", "ita.1": "SerieA", "ger.1": "Bundes",
+  "fra.1": "L1", "tur.1": "Süper",
+};
+
+async function loadMatches() {
+  const list = $("matches-list");
+
+  try {
+    const d = await api("GET", "/v1/matches?days=7");
+    list.innerHTML = "";
+
+    const withMatches = d.days.filter(day => day.matches.length);
+
+    if (!withMatches.length) {
+      list.innerHTML = `<div class="hint">No fixtures found for the coming week in the configured leagues.</div>`;
+      return;
+    }
+
+    withMatches.forEach(day => {
+      const dayHead = document.createElement("div");
+      dayHead.style.cssText = "margin:14px 0 8px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--muted)";
+      dayHead.textContent = day.label + (day.label === "Today" || day.label === "Tomorrow" ? "" : "");
+      list.appendChild(dayHead);
+
+      day.matches.forEach(match => {
+        const league = LEAGUE_SHORT[match.league] || match.league;
+        const stateBadge =
+          match.state === "in"
+            ? `<span class="badge red">LIVE</span>`
+            : match.state === "post" && match.score
+              ? `<span class="badge gray">FT ${match.score}</span>`
+              : "";
+
+        const row = document.createElement("div");
+        row.className = "result";
+        row.style.cssText = "padding:8px 12px; margin-bottom:6px";
+        row.innerHTML =
+          `<div class="head" style="margin-bottom:2px">
+             <span class="badge blue">${league}</span>
+             <span class="badge gray">${match.kickoff_london}</span>
+             ${stateBadge}
+           </div>
+           <div style="font-size:13px">${escapeHtml(match.home)} vs ${escapeHtml(match.away)}</div>`;
+
+        row.title = "Ask about these teams";
+        row.style.cursor = "pointer";
+        row.onclick = () => {
+          $("chat-input").value = `any news about ${match.home} or ${match.away}?`;
+          $("chat-input").focus();
+        };
+
+        list.appendChild(row);
+      });
+    });
+  } catch (err) {
+    list.innerHTML = `<div class="hint">Fixtures unavailable: ${err.message}</div>`;
+  }
+}
+
+$("matches-refresh").onclick = async () => {
+  const btn = $("matches-refresh");
+  btn.disabled = true;
+  btn.textContent = "…";
+
+  try {
+    await api("GET", "/v1/matches?days=7&force=true");
+    await loadMatches();
+    toast("Fixtures refreshed");
+  } catch (err) {
+    toast("Fixtures refresh failed: " + err.message);
+  }
+
+  btn.disabled = false;
+  btn.textContent = "Refresh";
+};
+
+loadMatches();
 
 /* ---------------- chat ---------------- */
 const chatLog = $("chat-log");
