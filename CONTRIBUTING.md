@@ -33,7 +33,11 @@ gateway/
 ├── rag/              # chunker, embeddings, retrievers, rerankers,
 │   ├── qa.py         #   citations, groundedness, question shapes
 │   └── news/         #   RSS ingestion from trusted sources
-├── tools/            # tool registry + k8s/github/argocd/news tools
+├── longterm/         # long-term agent memory: notes, extraction,
+│                     #   dreaming (consolidation), injected digest
+├── matches/          # this week's fixtures (ESPN, Europe/London)
+├── tools/            # tool registry + k8s/github/argocd/news/
+│                     #   matches/memory tools
 ├── mcp/              # MCP server (JSON-RPC 2.0)
 ├── agents/           # planner/researcher/executor/reviewer pipeline
 ├── auth_providers/   # api_key + oidc (Keycloak/JWKS)
@@ -58,6 +62,13 @@ cicd/                 # Tekton pipeline
 - **One tool registry, two protocols.** New tools registered in
   `gateway/tools/` are instantly available to chat tool calling, MCP
   clients and agents — no extra wiring.
+- **Memory knows the person, the KB knows the world.** Long-term notes
+  are learned from conversations and scoped per user (`gateway/longterm/`);
+  news facts live in the knowledge base. Don't answer world questions from
+  memory or personal questions from the news.
+- **Keep the injected layer small.** The memory digest is budgeted
+  (`MEMORY_DIGEST_CHARS`); notes are deduped and contradictions superseded
+  by dreaming. Growth without consolidation is the failure mode.
 - **No build tooling.** The UI is a single static file; the stack runs
   on plain Python + Docker. Keep it that way unless the trade-off is
   overwhelming.

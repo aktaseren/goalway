@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/aktaseren/goalway/actions/workflows/ci.yml/badge.svg)](https://github.com/aktaseren/goalway/actions/workflows/ci.yml)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-343%20passing-brightgreen)](#tests)
+[![Tests](https://img.shields.io/badge/tests-368%20passing-brightgreen)](#tests)
 [![OpenShift](https://img.shields.io/badge/OpenShift-4.x-red)](https://www.redhat.com/en/technologies/cloud-computing/openshift)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
@@ -47,10 +47,10 @@ page, no build tooling, talking to the gateway's own APIs:
 
 | Tab | What it shows |
 |---|---|
-| 💬 Chat | Ask *"Tell me who is last champion in champions league?"* (cited answer + freshness disclosure), *"tell me top 5 todays sport news"* (numbered items from live feeds), *"I support galatasaray, any news?"* (topic-aware decline naming your team and sources) — routing, cache and citation badges, health-aware failover |
+| 💬 Chat | Three-panel dashboard — **live headlines (left) · assistant (middle) · this week's fixtures in London time (right)**. Ask *"Tell me who is last champion in champions league?"* (cited answer + freshness disclosure), *"tell me top 5 todays sport news"*, *"who do I support?"* (answered from memory), or *"I support galatasaray, any news?"* (topic-aware decline). Assistant-style UI: avatars, typing dots, citation chips, technical badges behind ⓘ |
 | 📚 RAG | **One-click seed of 18 real football articles** or **live fetch from BBC Sport / Sky Sports / CNN Sport / TRT Spor**, then hybrid search with **highlighted citation spans**, rerank scores, recency horizon + "no info found for \<year\>" warnings, 👍/👎 feedback |
 | 🧠 Memory | Long-term agent memory in four layers — transcripts → notes → topic index → injected digest — with a **Dream now** consolidation pass (dedupe, supersede, prune); remember/recall/forget from chat, scoped per API key |
-| 🛡️ Groundedness | Claim-by-claim fact checking — real results show green, fabricated claims ("Barcelona won the final 7-0 on the moon") show red |
+| 🛡️ Groundedness | Claim-by-claim fact checking with a **freshness verdict**: true claims green, *true-but-outdated* yellow, fabricated claims ("Barcelona won the final 7-0 on the moon") red — and "who won the **last** final" answered with 2024 gets flagged **wrong answer (out of date)** with the expected 2025 answer shown |
 | 🔌 MCP | Initialize → list tools → call tools (JSON-RPC 2.0), e.g. `news_fetch` |
 | ⚙️ Admin | API keys, per-key quota meters, model health, hot reload |
 
@@ -94,6 +94,15 @@ curl -s localhost:8080/v1/rag/groundedness -H "X-API-Key: redhat-demo-key" \
   -H "Content-Type: application/json" \
   -d '{"query": "who won the champions league finals", "answer": "Manchester City beat Inter Milan 1-0 in 2023. Real Madrid beat Dortmund 2-0 in 2024. Barcelona won the 2024 final 7-0 against Bayern Munich, a match played on the moon."}'
 
+# long-term memory: remember, recall, consolidate
+curl -s localhost:8080/v1/chat/completions \
+  -H "X-API-Key: redhat-demo-key" -H "Content-Type: application/json" \
+  -d '{"model": "auto", "messages": [{"role": "user", "content": "remember that I support Galatasaray"}]}'
+curl -s localhost:8080/v1/chat/completions \
+  -H "X-API-Key: redhat-demo-key" -H "Content-Type: application/json" \
+  -d '{"model": "auto", "messages": [{"role": "user", "content": "who do I support?"}]}'
+curl -s -X POST localhost:8080/v1/memory/dream -H "X-API-Key: redhat-demo-key"
+
 # MCP: list the gateway tools
 curl -s localhost:8080/mcp -H "X-API-Key: redhat-demo-key" \
   -H "Content-Type: application/json" \
@@ -114,6 +123,7 @@ Or run the scripted end-to-end demo: `examples/demo.sh`.
 | **Temporal honesty** | Recency-intent queries ("who won the last final") ordered newest-first, knowledge-horizon disclosure, explicit "No info found for \<year\>" warnings when the knowledge base is behind the present |
 | **Agents & tools** | Tool registry with JSON-schema validation and RBAC gating — one registry serves OpenAI-style tool calling **and** the MCP server (`POST /mcp`, JSON-RPC 2.0); Kubernetes/OpenShift, GitHub, ArgoCD and news tools; planner→researcher→executor→reviewer orchestration with per-role metrics |
 | **Long-term memory** | Agent memory distinct from the knowledge base: notes learned from sessions with provenance (`source_conversation`), explicit *remember*/*forget* instructions, preference extraction, dedupe + contradiction supersession, note budget pruning, topic index, and a budgeted injected digest — maintained by on-demand or scheduled **dreaming** over transcripts, per the Anthropic memory-hierarchy model |
+| **Fixtures** | This week's matches across eight leagues (Premier League, Champions League, Europa League, La Liga, Serie A, Bundesliga, Ligue 1, Süper Lig) from the key-free ESPN scoreboard API — grouped by **Europe/London** date as Today / Tomorrow / weekday, with LIVE state and final scores, cached 30 minutes |
 | **Enterprise** | API keys with roles + per-key quotas (hot-reloadable), OIDC/Keycloak JWT auth via JWKS, RBAC, rate limiting, Redis-backed response cache that degrades gracefully on outage, conversation memory (Redis/PostgreSQL) |
 | **Operations** | Prometheus metrics, OpenTelemetry tracing, Grafana dashboards, health/readiness probes, HPA, Helm chart, Tekton pipeline, one-command OpenShift deploy |
 
@@ -191,6 +201,7 @@ Key environment variables (see `gateway/config.py` for the full list):
 | `TOOLS_ENABLED` / `MCP_ENABLED` | `true` | Tool calling and MCP server |
 | `NEWS_SOURCES` | BBC · Sky · CNN · TRT | JSON list of `{name, url}` RSS feeds |
 | `NEWS_MAX_ITEMS` / `NEWS_REFRESH_MINUTES` | `10` / `0` | Items per fetch / scheduled refresh (0 = on demand) |
+| `MATCH_LEAGUES` / `MATCH_CACHE_MINUTES` | 8 leagues / `30` | Fixtures panel sources and cache |
 | `MEMORY_ENABLED` / `MEMORY_DB_PATH` | `true` / *(empty → in-memory)* | Long-term memory store |
 | `MEMORY_DIGEST_CHARS` / `MEMORY_DREAM_MINUTES` | `1500` / `0` | Injected-layer budget / scheduled dreaming |
 | `KUBERNETES_API_URL`, `GITHUB_TOKEN`, `ARGOCD_URL/TOKEN` | *(empty)* | Enterprise tool credentials (mount from a Secret) |
@@ -199,7 +210,8 @@ Key environment variables (see `gateway/config.py` for the full list):
 
 - `POST /v1/chat/completions` (+ `/stream`) — with `tools` for agentic tool calling
 - `POST /v1/rag/ingest`, `POST /v1/rag/search` — citations + rerank + recency horizon
-- `POST /v1/news/refresh` — fetch live news from trusted sources
+- `POST /v1/news/refresh`, `GET /v1/news/latest` — fetch live news / newest headlines from the sources
+- `GET /v1/matches?days=7` — this week's fixtures grouped by London date
 - `POST /v1/rag/evaluate`, `POST /v1/rag/feedback`, `GET /v1/rag/feedback/stats`
 - `POST /v1/rag/groundedness` — hallucination detection
 - `POST /v1/agents/run` — multi-agent orchestration
@@ -215,7 +227,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requiremen
 .venv/bin/python -m pytest tests/ -q
 ```
 
-343 tests, fully offline (all HTTP paths mocked, including RSS fixtures).
+368 tests, fully offline (all HTTP paths mocked, including RSS fixtures).
 CI runs the suite on Python 3.12 + 3.13, builds both container images and
 smoke-tests the composed stack live.
 
