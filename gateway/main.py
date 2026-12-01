@@ -104,8 +104,11 @@ _STATIC_DIR = os.path.join(
 
 @app.get("/ui", include_in_schema=False)
 def demo_ui():
+    # no-cache: the browser must revalidate (cheap 304 via ETag)
+    # instead of replaying a stale console after a deployment.
     return FileResponse(
-        os.path.join(_STATIC_DIR, "index.html")
+        os.path.join(_STATIC_DIR, "index.html"),
+        headers={"Cache-Control": "no-cache"},
     )
 
 
