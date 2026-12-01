@@ -54,6 +54,13 @@ FOOTBALL_TERMS = [
     "news",
     "headline",
     "headlines",
+    # memory intent: remember/forget/profile questions reach the
+    # memory-aware model
+    "remember",
+    "forget",
+    "my favourite",
+    "my favorite",
+    "know about me",
 ]
 
 

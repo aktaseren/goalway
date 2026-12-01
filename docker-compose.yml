@@ -16,6 +16,8 @@ services:
       REDIS_URL: redis://redis:6379
       RAG_VECTOR_DB_PATH: /app/data/vectors.db
       FEEDBACK_DB_PATH: /app/data/feedback.db
+      MEMORY_DB_PATH: /app/data/memory.db
+      MEMORY_DREAM_MINUTES: "60"
       RATE_LIMIT: "60"
       # keep the knowledge base fresh from trusted news sources
       NEWS_REFRESH_MINUTES: "60"

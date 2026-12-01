@@ -239,6 +239,7 @@
 <nav>
   <button data-tab="chat" class="active">💬 Chat</button>
   <button data-tab="rag">📚 RAG + Citations</button>
+  <button data-tab="memory">🧠 Memory</button>
   <button data-tab="ground">🛡️ Groundedness</button>
   <button data-tab="mcp">🔌 MCP</button>
   <button data-tab="admin">⚙️ Admin</button>
@@ -344,6 +345,43 @@
         <input id="ingest-text" style="width:100%" value="Breaking: the striker signed a five-year contract after a record transfer fee.">
       </div>
       <div class="narrow" style="align-self:flex-end"><button id="ingest-btn">Ingest</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ MEMORY ============ -->
+<section id="memory">
+  <div class="grid">
+    <div class="card">
+      <h3>Injected into every answer
+        <span id="mem-budget" class="badge gray" style="float:right">…</span>
+      </h3>
+      <div class="hint" style="margin-bottom:10px">The highest-salience memories within a
+        character budget — loaded before the knowledge base. Small by design: overflow stays
+        searchable below, not preloaded.</div>
+      <pre class="json" id="mem-digest" style="max-height:220px">…</pre>
+      <div class="row" style="margin-top:12px">
+        <button id="mem-dream" class="secondary">🌙 Dream now (consolidate)</button>
+        <button id="mem-forget-all" class="secondary">Forget everything</button>
+      </div>
+      <div class="hint" id="mem-dream-report"></div>
+    </div>
+    <div class="card">
+      <h3>Memory notes
+        <span id="mem-count" class="badge gray" style="float:right">…</span>
+      </h3>
+      <div class="row" style="margin-bottom:12px">
+        <input id="mem-text" placeholder="e.g. I prefer Turkish sources" style="flex:2">
+        <select id="mem-kind" class="narrow" style="flex:0 0 120px">
+          <option>preference</option>
+          <option>fact</option>
+          <option>rule</option>
+        </select>
+        <button id="mem-add" class="narrow" style="flex:0 0 auto">Remember</button>
+      </div>
+      <div id="mem-list"></div>
+      <div class="hint">Scoped to your API key · every note keeps its provenance ·
+        deletion is immediate</div>
     </div>
   </div>
 </section>
@@ -632,6 +670,107 @@ $("matches-refresh").onclick = async () => {
 
 loadMatches();
 
+/* ---------------- memory tab ---------------- */
+async function loadMemory() {
+  const list = $("mem-list");
+
+  try {
+    const [notes, digest] = await Promise.all([
+      api("GET", "/v1/memory"),
+      api("GET", "/v1/memory/digest"),
+    ]);
+
+    $("mem-count").textContent = `${notes.count} notes`;
+    $("mem-budget").textContent = `${digest.chars}/${digest.budget_chars} chars`;
+    $("mem-digest").textContent = digest.text ||
+      "(empty — nothing remembered yet)";
+
+    if (!notes.notes.length) {
+      list.innerHTML = `<div class="hint">No memories yet. Say
+        “remember that I support Galatasaray” in the chat, or add one above.</div>`;
+      return;
+    }
+
+    list.innerHTML = "";
+
+    notes.notes.forEach(note => {
+      const row = document.createElement("div");
+      row.className = "result";
+      row.style.cssText = "padding:8px 12px; margin-bottom:6px";
+
+      const created = (note.created_at || "").slice(0, 10);
+
+      row.innerHTML = `
+        <div class="head" style="margin-bottom:2px">
+          ${badge(note.kind, "blue")}
+          ${badge("salience " + note.salience, "gray")}
+          ${badge(created, "gray")}
+          ${note.access_count ? badge(`used ${note.access_count}×`, "yellow") : ""}
+          <button class="secondary" style="float:right; padding:1px 8px; font-size:11px">forget</button>
+        </div>
+        <div style="font-size:13px">${escapeHtml(note.text)}</div>
+        ${note.source_conversation ? `<div class="hint" style="margin-top:4px">provenance:
+          conversation ${escapeHtml(note.source_conversation.slice(0, 8))}…</div>` : ""}`;
+
+      row.querySelector("button").onclick = async () => {
+        try {
+          await api("DELETE", `/v1/memory/${note.note_id}`);
+          toast("Memory forgotten");
+          loadMemory();
+        } catch (err) { toast("Forget failed: " + err.message); }
+      };
+
+      list.appendChild(row);
+    });
+  } catch (err) {
+    list.innerHTML = `<div class="hint">Memory unavailable: ${err.message}</div>`;
+  }
+}
+
+$("mem-add").onclick = async () => {
+  const text = $("mem-text").value.trim();
+  if (!text) return;
+
+  try {
+    await api("POST", "/v1/memory", { text, kind: $("mem-kind").value });
+    $("mem-text").value = "";
+    toast("Remembered");
+    loadMemory();
+  } catch (err) { toast("Remember failed: " + err.message); }
+};
+
+$("mem-dream").onclick = async () => {
+  const btn = $("mem-dream"), report = $("mem-dream-report");
+  btn.disabled = true;
+  btn.textContent = "Dreaming…";
+
+  try {
+    const d = await api("POST", "/v1/memory/dream", {});
+    report.innerHTML =
+      `🌙 <b>Dream report</b> — ${d.messages} messages scanned · ` +
+      `${d.created} created · ${d.duplicates} duplicates · ` +
+      `${d.superseded} superseded · ${d.pruned} pruned · ` +
+      `${d.notes_total} notes · digest ${d.digest_chars} chars`;
+    toast("Dreaming complete");
+    loadMemory();
+  } catch (err) {
+    report.textContent = "Dream failed: " + err.message;
+  }
+
+  btn.disabled = false;
+  btn.textContent = "🌙 Dream now (consolidate)";
+};
+
+$("mem-forget-all").onclick = async () => {
+  try {
+    const d = await api("DELETE", "/v1/memory");
+    toast(`Forgotten: ${d.deleted} memories`);
+    loadMemory();
+  } catch (err) { toast("Forget failed: " + err.message); }
+};
+
+loadMemory();
+
 /* ---------------- chat ---------------- */
 const chatLog = $("chat-log");
 const chatInput = $("chat-input");
@@ -799,6 +938,7 @@ async function sendChat() {
 
     const badges = [
       badge(g.model || $("chat-model").value, "gray"),
+      g.memory ? badge("memory: " + g.memory.action, "green") : "",
       g.cache === "hit" ? badge("cache hit", "blue") : badge("cache miss", "gray"),
       g.latency_ms != null ? badge(`${g.latency_ms} ms`, "gray") : "",
       g.failover_from ? badge(`failover: ${g.failover_from} → ${g.model}`, "yellow") : "",

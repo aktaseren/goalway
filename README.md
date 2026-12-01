@@ -9,10 +9,11 @@
 **An enterprise AI gateway — demonstrated on football news.**
 
 Goalway is a production-shaped AI platform: multi-model routing, hybrid RAG
-with citations and claim-level hallucination checking, an MCP server, tool
-calling, multi-agent orchestration, OIDC auth with per-key quotas, Redis
-caching, OpenTelemetry tracing — deployable to OpenShift with one command,
-or to any machine with Docker.
+with citations and claim-level hallucination checking, long-term agent
+memory with offline consolidation ("dreaming"), an MCP server, tool calling,
+multi-agent orchestration, OIDC auth with per-key quotas, Redis caching,
+OpenTelemetry tracing — deployable to OpenShift with one command, or to any
+machine with Docker.
 
 The demo theme is football news: real match reports, transfers and awards
 are ingested through the RAG pipeline, searched with highlighted citations,
@@ -48,6 +49,7 @@ page, no build tooling, talking to the gateway's own APIs:
 |---|---|
 | 💬 Chat | Ask *"Tell me who is last champion in champions league?"* (cited answer + freshness disclosure), *"tell me top 5 todays sport news"* (numbered items from live feeds), *"I support galatasaray, any news?"* (topic-aware decline naming your team and sources) — routing, cache and citation badges, health-aware failover |
 | 📚 RAG | **One-click seed of 18 real football articles** or **live fetch from BBC Sport / Sky Sports / CNN Sport / TRT Spor**, then hybrid search with **highlighted citation spans**, rerank scores, recency horizon + "no info found for \<year\>" warnings, 👍/👎 feedback |
+| 🧠 Memory | Long-term agent memory in four layers — transcripts → notes → topic index → injected digest — with a **Dream now** consolidation pass (dedupe, supersede, prune); remember/recall/forget from chat, scoped per API key |
 | 🛡️ Groundedness | Claim-by-claim fact checking — real results show green, fabricated claims ("Barcelona won the final 7-0 on the moon") show red |
 | 🔌 MCP | Initialize → list tools → call tools (JSON-RPC 2.0), e.g. `news_fetch` |
 | ⚙️ Admin | API keys, per-key quota meters, model health, hot reload |
@@ -111,6 +113,7 @@ Or run the scripted end-to-end demo: `examples/demo.sh`.
 | **Answer quality** | Built-in extractive QA with citations and freshness disclosure, **question-shape awareness** (single-answer quotes / list questions answer with whole documents / enumerations return N numbered items), relevance gating with honest topic-aware declines, claim-level groundedness/hallucination detection (IDF-weighted), LLM-as-judge with deterministic fallback, evaluation harness (recall@k, precision@k, MRR, nDCG), user feedback loop |
 | **Temporal honesty** | Recency-intent queries ("who won the last final") ordered newest-first, knowledge-horizon disclosure, explicit "No info found for \<year\>" warnings when the knowledge base is behind the present |
 | **Agents & tools** | Tool registry with JSON-schema validation and RBAC gating — one registry serves OpenAI-style tool calling **and** the MCP server (`POST /mcp`, JSON-RPC 2.0); Kubernetes/OpenShift, GitHub, ArgoCD and news tools; planner→researcher→executor→reviewer orchestration with per-role metrics |
+| **Long-term memory** | Agent memory distinct from the knowledge base: notes learned from sessions with provenance (`source_conversation`), explicit *remember*/*forget* instructions, preference extraction, dedupe + contradiction supersession, note budget pruning, topic index, and a budgeted injected digest — maintained by on-demand or scheduled **dreaming** over transcripts, per the Anthropic memory-hierarchy model |
 | **Enterprise** | API keys with roles + per-key quotas (hot-reloadable), OIDC/Keycloak JWT auth via JWKS, RBAC, rate limiting, Redis-backed response cache that degrades gracefully on outage, conversation memory (Redis/PostgreSQL) |
 | **Operations** | Prometheus metrics, OpenTelemetry tracing, Grafana dashboards, health/readiness probes, HPA, Helm chart, Tekton pipeline, one-command OpenShift deploy |
 
@@ -140,6 +143,14 @@ Or run the scripted end-to-end demo: `examples/demo.sh`.
   headlines are in Turkish and never contain the English word "turkish" —
   text-based retrieval cannot answer nationality questions across
   languages. Source references filter retrieval by feed metadata.
+- **Memory knows the person, the knowledge base knows the world.** Notes are
+  learned from conversations and scoped per user; news facts live in the KB.
+  Mixing them ("who won the last final, and who do I support?") is the agent's
+  job, not the store's.
+- **Salience beats volume — and the injected layer stays small.** Notes are
+  deduped and contradictions superseded (never two live 'favourite team'
+  notes); the digest injected into answers is capped by a character budget,
+  with overflow left below, searchable but not preloaded.
 - **Honest no-answers.** Questions outside the knowledge base get a
   topic-aware decline that names what couldn't be found — after one live
   fetch attempt for news questions — instead of marginally-related quotes.
@@ -180,6 +191,8 @@ Key environment variables (see `gateway/config.py` for the full list):
 | `TOOLS_ENABLED` / `MCP_ENABLED` | `true` | Tool calling and MCP server |
 | `NEWS_SOURCES` | BBC · Sky · CNN · TRT | JSON list of `{name, url}` RSS feeds |
 | `NEWS_MAX_ITEMS` / `NEWS_REFRESH_MINUTES` | `10` / `0` | Items per fetch / scheduled refresh (0 = on demand) |
+| `MEMORY_ENABLED` / `MEMORY_DB_PATH` | `true` / *(empty → in-memory)* | Long-term memory store |
+| `MEMORY_DIGEST_CHARS` / `MEMORY_DREAM_MINUTES` | `1500` / `0` | Injected-layer budget / scheduled dreaming |
 | `KUBERNETES_API_URL`, `GITHUB_TOKEN`, `ARGOCD_URL/TOKEN` | *(empty)* | Enterprise tool credentials (mount from a Secret) |
 
 ## API surface
@@ -190,6 +203,7 @@ Key environment variables (see `gateway/config.py` for the full list):
 - `POST /v1/rag/evaluate`, `POST /v1/rag/feedback`, `GET /v1/rag/feedback/stats`
 - `POST /v1/rag/groundedness` — hallucination detection
 - `POST /v1/agents/run` — multi-agent orchestration
+- `/v1/memory` (+ `/digest`, `/index`, `/dream`) — long-term memory: list, remember, forget, consolidate
 - `POST /mcp` — MCP server (initialize / tools/list / tools/call)
 - `GET /admin/keys`, `GET /admin/quota`, `POST /admin/reload`
 - `GET /health`, `GET /metrics`, `GET /docs` (OpenAPI), `GET /ui` (demo console)

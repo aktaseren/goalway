@@ -65,6 +65,34 @@ def startup_tasks():
             daemon=True,
         ).start()
 
+    # Optional: scheduled dreaming (MEMORY_DREAM_MINUTES,
+    # 0 = on demand only). Consolidates transcripts into notes while
+    # the gateway is idle.
+    from gateway.config import MEMORY_DREAM_MINUTES
+
+    if MEMORY_DREAM_MINUTES > 0:
+        import threading
+        import time
+
+        from gateway.longterm.dream import dream
+
+        def _dream_loop():
+            time.sleep(30)
+
+            while True:
+                try:
+                    dream()
+                except Exception:
+                    pass
+
+                time.sleep(MEMORY_DREAM_MINUTES * 60)
+
+        threading.Thread(
+            target=_dream_loop,
+            name="memory-dreamer",
+            daemon=True,
+        ).start()
+
 
 # built-in demo console (static/index.html) + its assets
 _STATIC_DIR = os.path.join(

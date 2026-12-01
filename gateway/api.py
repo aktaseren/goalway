@@ -441,6 +441,154 @@ def rag_search(
         recency_warning=recency_warning_text,
     )
 
+# ---------------------------------------------------------------
+# Long-term memory API
+# ---------------------------------------------------------------
+
+def _memory_store():
+    from gateway.longterm.store import get_memory_store
+
+    return get_memory_store()
+
+
+def _note_dict(note) -> dict:
+    return {
+        "note_id": note.note_id,
+        "text": note.text,
+        "kind": note.kind,
+        "topic": note.topic,
+        "confidence": note.confidence,
+        "created_at": note.created_at,
+        "updated_at": note.updated_at,
+        "access_count": note.access_count,
+        "salience": note.salience(),
+        "source_conversation": note.source_conversation,
+    }
+
+
+@rag_router.get("/v1/memory")
+def memory_list(
+    auth: AuthContext = Depends(get_auth_context),
+):
+    """The caller's memories (notes learned from their sessions)."""
+    require_permission(auth, "rag.search")
+
+    notes = _memory_store().list_notes(auth.username)
+
+    return {
+        "owner": auth.username,
+        "notes": [_note_dict(note) for note in notes],
+        "count": len(notes),
+    }
+
+
+@rag_router.post("/v1/memory")
+def memory_remember(
+    request: Request,
+    payload: dict,
+    auth: AuthContext = Depends(get_auth_context),
+):
+    """Write a memory explicitly: {text, kind?, topic?}."""
+    require_permission(auth, "rag.search")
+
+    text = str(payload.get("text", "")).strip()
+
+    if not text:
+        raise HTTPException(
+            status_code=400,
+            detail={"error": "text is required"},
+        )
+
+    from gateway.longterm.dream import consolidate_candidate
+
+    outcome = consolidate_candidate(
+        _memory_store(),
+        auth.username,
+        {
+            "text": text,
+            "kind": payload.get("kind", "fact"),
+            "topic": payload.get("topic", ""),
+            "confidence": float(payload.get("confidence", 0.9)),
+        },
+    )
+
+    return {"status": outcome, "text": text}
+
+
+@rag_router.get("/v1/memory/digest")
+def memory_digest(
+    auth: AuthContext = Depends(get_auth_context),
+):
+    """
+    The injected layer: the highest-salience memories within the
+    character budget — what would be preloaded into an answer.
+    """
+    require_permission(auth, "rag.search")
+
+    from gateway.longterm.dream import build_digest
+
+    return build_digest(_memory_store(), auth.username)
+
+
+@rag_router.get("/v1/memory/index")
+def memory_index(
+    auth: AuthContext = Depends(get_auth_context),
+):
+    """The topic index: the small map layer above raw notes."""
+    require_permission(auth, "rag.search")
+
+    from gateway.longterm.dream import build_index
+
+    return build_index(_memory_store(), auth.username)
+
+
+@rag_router.post("/v1/memory/dream")
+def memory_dream(
+    auth: AuthContext = Depends(get_auth_context),
+):
+    """
+    Run a dreaming pass: consolidate new transcript content into
+    notes (dedupe, supersede contradictions, prune), rebuild the
+    index and digest.
+    """
+    require_permission(auth, "rag.ingest")
+
+    from gateway.longterm.dream import dream
+
+    return dream()
+
+
+@rag_router.delete("/v1/memory")
+def memory_forget_all(
+    auth: AuthContext = Depends(get_auth_context),
+):
+    """Forget everything about the caller."""
+    require_permission(auth, "rag.search")
+
+    deleted = _memory_store().forget_all(auth.username)
+
+    return {"status": "forgotten", "deleted": deleted}
+
+
+@rag_router.delete("/v1/memory/{note_id}")
+def memory_forget(
+    note_id: str,
+    auth: AuthContext = Depends(get_auth_context),
+):
+    """Forget one memory."""
+    require_permission(auth, "rag.search")
+
+    deleted = _memory_store().delete(note_id, auth.username)
+
+    if not deleted:
+        raise HTTPException(
+            status_code=404,
+            detail={"error": "Memory not found"},
+        )
+
+    return {"status": "forgotten", "note_id": note_id}
+
+
 @rag_router.get("/v1/matches")
 def matches_week(
     days: int = 7,
@@ -900,6 +1048,7 @@ def rag_chat_completion(
     model: str,
     request: Request,
     failover_from: str | None = None,
+    owner: str = "shared",
 ):
     """
     chat completion answered from the RAG knowledge base.
@@ -908,6 +1057,11 @@ def rag_chat_completion(
     same pipeline /v1/rag/search serves, surfaced through the
     OpenAI-compatible chat shape. Degrades to an honest "not in the
     knowledge base" reply when nothing relevant is found.
+
+    Before touching the knowledge base, the long-term memory is
+    consulted: explicit remember/forget instructions and questions
+    about the user are answered from memory (it knows the person,
+    the KB knows the world).
     """
     from gateway.rag.qa import build_extractive_answer
     from gateway.rag.qa import extract_requested_count, gate_coverage
@@ -916,6 +1070,32 @@ def rag_chat_completion(
 
     request_id = str(uuid.uuid4())
     conversation_id = req.conversation_id or create_conversation_id()
+
+    # Long-term memory: the injected-context layer.
+    from gateway.config import MEMORY_ENABLED
+
+    if MEMORY_ENABLED:
+        from gateway.longterm.answer import memory_interaction
+
+        memory_reply = memory_interaction(
+            prompt, owner, conversation_id
+        )
+
+        if memory_reply is not None:
+            memory_reply["gateway"]["request_id"] = request_id
+            memory_reply["gateway"]["conversation_id"] = conversation_id
+            memory_reply["gateway"]["owner"] = owner
+
+            add_messages(conversation_id, req.messages)
+            add_assistant_message(
+                conversation_id,
+                memory_reply["choices"][0]["message"]["content"],
+            )
+
+            MODEL_REQUESTS.labels(model=model).inc()
+            REQUEST_COUNTER.labels(model=model).inc()
+
+            return memory_reply
 
     start = time.time()
 
@@ -1353,7 +1533,12 @@ def chat(
     # base answers instead of erroring.
     if model_config.get("provider") == "rag":
         return rag_chat_completion(
-            req, prompt, model, request, failover_from=failover_from
+            req,
+            prompt,
+            model,
+            request,
+            failover_from=failover_from,
+            owner=auth.username,
         )
 
     cache_key = make_cache_key(model, req.messages)

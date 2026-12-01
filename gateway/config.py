@@ -77,3 +77,11 @@ NEWS_MAX_ITEMS = int(os.getenv("NEWS_MAX_ITEMS", "10"))
 NEWS_TIMEOUT_SECONDS = float(os.getenv("NEWS_TIMEOUT_SECONDS", "15"))
 # Scheduled background refresh in minutes; 0 = fetch only on demand
 NEWS_REFRESH_MINUTES = float(os.getenv("NEWS_REFRESH_MINUTES", "0"))
+
+# Long-term agent memory (notes learned from user conversations)
+MEMORY_ENABLED = os.getenv("MEMORY_ENABLED", "true").lower() == "true"
+MEMORY_DB_PATH = os.getenv("MEMORY_DB_PATH", "")  # empty -> in-memory
+MEMORY_MAX_NOTES = int(os.getenv("MEMORY_MAX_NOTES", "200"))
+MEMORY_DIGEST_CHARS = int(os.getenv("MEMORY_DIGEST_CHARS", "1500"))
+# Scheduled dreaming pass (minutes); 0 = on demand only
+MEMORY_DREAM_MINUTES = float(os.getenv("MEMORY_DREAM_MINUTES", "0"))
