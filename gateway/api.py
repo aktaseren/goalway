@@ -16,7 +16,7 @@ from gateway.config import (
 from gateway.security import authenticate_api_key, is_prompt_safe
 from gateway.ratelimit import check_rate_limit
 from gateway.cache import make_cache_key, get_cached_response, store_cached_response
-from gateway.registry import load_model_registry, get_model_config, list_models, refresh_health, is_model_healthy, model_headers, MODEL_HEALTH
+from gateway.registry import load_model_registry, get_model_config, list_models, refresh_health, is_model_healthy, model_headers, model_is_configured, MODEL_HEALTH
 from gateway.metrics import (
     REQUEST_COUNTER,
     REQUEST_LATENCY,
@@ -1513,6 +1513,20 @@ def chat(
             detail={"error": f"Unknown or disabled model: {req.model}"}
         )
 
+    # Hosted opt-in model without its API key: not "broken" — not
+    # configured. Say so instead of silently failing over.
+    if not model_is_configured(model_config):
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "error": f"Model '{model}' is not configured",
+                "hint": (
+                    f"set {model_config.get('api_key_env')} to enable it "
+                    "(see models.json)"
+                ),
+            },
+        )
+
     failover_from = None
 
     if not is_model_healthy(model):
@@ -1618,7 +1632,19 @@ def stream_chat(
             status_code=400,
             detail={"error": f"Unknown or disabled model: {req.model}"}
         )
-    
+
+    if not model_is_configured(model_config):
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "error": f"Model '{model}' is not configured",
+                "hint": (
+                    f"set {model_config.get('api_key_env')} to enable it "
+                    "(see models.json)"
+                ),
+            },
+        )
+
     if not is_model_healthy(model):
         raise HTTPException(
             status_code=503,

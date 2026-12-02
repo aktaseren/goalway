@@ -1270,19 +1270,21 @@ async function loadAdmin() {
         : backend.configured === false
           ? `<span class="hint">opt-in — set <code>${escapeHtml(backend.api_key_env || "API key")}</code> to enable</span>`
           : `<span class="hint">${escapeHtml(backend.health_url || "—")}</span>`;
+      const statusCell = backend.configured === false
+        ? badge("not configured", "gray")
+        : ok === undefined ? badge("unknown", "gray")
+        : ok ? badge("healthy", "green") : badge("unhealthy", "red");
       mh += `<tr>
         <td>${m}</td>
-        <td>${ok === undefined ? badge("unknown", "gray")
-          : ok ? badge("healthy", "green") : badge("unhealthy", "red")}</td>
+        <td>${statusCell}</td>
         <td>${backendCell}</td></tr>`;
     });
     mh += `</table><div class="hint" style="margin-top:8px">
-      “unhealthy” means the registry lists the model but its backend
-      service is not deployed here — the demo ships <b>echo</b> (and the
-      built-in <b>rag</b> model). Those entries power the failover demo:
-      a question routed to a missing backend fails over to a healthy one.
-      Point <code>config/models.json</code> at real vLLM / OpenShift AI
-      model-serving endpoints to make them healthy.</div>`;
+      <b>not configured</b> = opt-in hosted model — export its API key to
+      enable. <b>unhealthy</b> = configured, but the backend is unreachable
+      (wrong URL or service down); requests for it fail over to a healthy
+      model. The demo ships <b>echo</b>, the built-in <b>rag</b> model and
+      three local LLMs on <b>ollama</b>.</div>`;
     modelsEl.innerHTML = mh;
   } catch (err) {
     keysEl.innerHTML = `<div class="error-msg">Admin endpoints need an admin API key (try redhat-demo-key): ${err.message}</div>`;

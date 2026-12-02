@@ -138,3 +138,29 @@ def test_health_reports_configured_flag(monkeypatch):
     assert body["model_backends"]["local"]["configured"] is True
     assert body["model_backends"]["hosted"]["configured"] is False
     assert body["model_backends"]["hosted"]["api_key_env"] == "SOME_MISSING_KEY"
+
+
+def test_unconfigured_model_returns_clear_400(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from gateway.main import app
+
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
+    client = TestClient(app)
+
+    response = client.post(
+        "/v1/chat/completions",
+        headers={"X-API-Key": "redhat-demo-key"},
+        json={
+            "model": "groq-llama",
+            "messages": [{"role": "user", "content": "hello"}],
+        },
+    )
+
+    assert response.status_code == 400
+
+    detail = response.json()["detail"]
+
+    assert "not configured" in detail["error"]
+    assert "GROQ_API_KEY" in detail["hint"]
