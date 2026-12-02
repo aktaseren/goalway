@@ -1396,14 +1396,18 @@ def _decline_message(prompt: str, horizon: int | None) -> str:
             + (f" (news through {horizon})" if horizon else "")
             + ". My sources are BBC Sport, Sky Sports, CNN Sport and "
             "TRT Spor — they may not cover it. Try fetching live "
-            "news, or ask 'top 5 news' to see what they do cover."
+            "news, or ask 'top 5 news' to see what they do cover. "
+            "For open-ended chat, pick a general model "
+            "(tinyllama · granite · llama3.2)."
         )
 
     return (
         "I don't have anything about that in my knowledge base"
         + (f" (news through {horizon})" if horizon else "")
         + ". I can answer questions about the ingested football "
-        "news — or ingest more documents in the RAG tab."
+        "news — or ingest more documents in the RAG tab. For "
+        "open-ended chat, pick a general model "
+        "(tinyllama · granite · llama3.2)."
     )
 
 
