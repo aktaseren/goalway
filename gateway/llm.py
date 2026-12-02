@@ -91,7 +91,7 @@ def complete(
         raise LLMError(f"Model '{model}' has no backend URL configured")
 
     payload = {
-        "model": model,
+        "model": model_config.get("model_id", model),
         "messages": messages,
     }
 
@@ -104,11 +104,16 @@ def complete(
     if max_tokens is not None:
         payload["max_tokens"] = max_tokens
 
+    from gateway.registry import model_headers
+
+    request_headers = {"Content-Type": "application/json"}
+    request_headers.update(model_headers(model_config))
+
     try:
         response, retry_count = post_with_retries(
             url=backend_url,
             payload=payload,
-            headers={"Content-Type": "application/json"},
+            headers=request_headers,
             timeout=120,
             max_retries=1,
         )

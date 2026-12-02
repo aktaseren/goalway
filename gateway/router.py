@@ -25,7 +25,7 @@ from gateway.conversations import list_conversations
 
 from gateway.telemetry import tracer
 
-def forward_request(req, request, model, backend_url, provider_name="openai_compatible", failover_from=None):
+def forward_request(req, request, model, backend_url, provider_name="openai_compatible", failover_from=None, payload_model=None, backend_headers=None):
 
     request_id = ""
 
@@ -77,9 +77,14 @@ def forward_request(req, request, model, backend_url, provider_name="openai_comp
 
         provider = get_provider(provider_name)
         original_messages = req.messages
+        # registry name -> backend model id (e.g. "granite" ->
+        # "granite3.1-dense:2b" on Ollama)
+        original_model = req.model
         req.messages = forward_messages
+        req.model = payload_model or model
         payload = provider.build_payload(req)
         req.messages = original_messages
+        req.model = original_model
         
         with tracer.start_as_current_span("backend_request") as span:
             trace_id = format(span.get_span_context().trace_id, "032x",
@@ -98,10 +103,13 @@ def forward_request(req, request, model, backend_url, provider_name="openai_comp
             span.set_attribute("gateway.conversation_id", conversation_id)
             span.set_attribute("gateway.trace_id", trace_id)
 
+            request_headers = {"Content-Type": "application/json"}
+            request_headers.update(backend_headers or {})
+
             response, retry_count = post_with_retries(
                 url = backend_url,
                 payload = payload,
-                headers={"Content-Type": "application/json"},
+                headers=request_headers,
                 timeout=600,
                 max_retries=2,
             )

@@ -16,7 +16,7 @@ from gateway.config import (
 from gateway.security import authenticate_api_key, is_prompt_safe
 from gateway.ratelimit import check_rate_limit
 from gateway.cache import make_cache_key, get_cached_response, store_cached_response
-from gateway.registry import load_model_registry, get_model_config, list_models, refresh_health, is_model_healthy, MODEL_HEALTH
+from gateway.registry import load_model_registry, get_model_config, list_models, refresh_health, is_model_healthy, model_headers, MODEL_HEALTH
 from gateway.metrics import (
     REQUEST_COUNTER,
     REQUEST_LATENCY,
@@ -1569,11 +1569,13 @@ def chat(
 
     return forward_request(
         provider_name=model_config.get("provider", "openai_compatible"),
-        req=req, 
-        request=request, 
-        model=model, 
+        req=req,
+        request=request,
+        model=model,
         backend_url=backend_url,
         failover_from=failover_from,
+        payload_model=model_config.get("model_id"),
+        backend_headers=model_headers(model_config),
     )
 
 @router.post("/v1/chat/completions/stream")
@@ -1622,7 +1624,14 @@ def stream_chat(
             },
         )
 
+    streaming_payload = req.model_dump()
+
+    # Registry name -> backend model id (e.g. "granite" ->
+    # "granite3.1-dense:2b" on Ollama).
+    streaming_payload["model"] = model_config.get("model_id", model)
+
     return stream_backend_response(
         backend_url = model_config["url"],
-        payload = req.model_dump(),
+        payload = streaming_payload,
+        backend_headers = model_headers(model_config),
     )

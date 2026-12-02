@@ -58,7 +58,7 @@ configFiles:
             "rag": {
                 "provider": "rag",
                 "enabled": true,
-                "description": "Built-in extractive QA over the ingested knowledge base"
+                "description": "Built-in extractive QA over the ingested knowledge base (no backend service)"
             },
             "echo": {
                 "provider": "openai_compatible",
@@ -67,7 +67,77 @@ configFiles:
                 "backends": [
                     "http://echo-service:8080/v1/chat/completions"
                 ],
-                "enabled": true
+                "enabled": true,
+                "description": "Deterministic test backend (no model, echoes the prompt)"
+            },
+            "tinyllama": {
+                "provider": "openai_compatible",
+                "model_id": "tinyllama",
+                "url": "http://ollama:11434/v1/chat/completions",
+                "health_url": "http://ollama:11434/api/tags",
+                "backends": [
+                    "http://ollama:11434/v1/chat/completions"
+                ],
+                "enabled": true,
+                "description": "TinyLlama 1.1B Chat via Ollama (Apache-2.0, CPU-friendly)"
+            },
+            "granite": {
+                "provider": "openai_compatible",
+                "model_id": "granite3.1-dense:2b",
+                "url": "http://ollama:11434/v1/chat/completions",
+                "health_url": "http://ollama:11434/api/tags",
+                "backends": [
+                    "http://ollama:11434/v1/chat/completions"
+                ],
+                "enabled": true,
+                "description": "IBM Granite 3.1 Dense 2B via Ollama (Apache-2.0)"
+            },
+            "llama32": {
+                "provider": "openai_compatible",
+                "model_id": "llama3.2:1b",
+                "url": "http://ollama:11434/v1/chat/completions",
+                "health_url": "http://ollama:11434/api/tags",
+                "backends": [
+                    "http://ollama:11434/v1/chat/completions"
+                ],
+                "enabled": true,
+                "description": "Meta Llama 3.2 1B Instruct via Ollama (Llama 3.2 license, free)"
+            },
+            "groq-llama": {
+                "provider": "openai_compatible",
+                "model_id": "llama-3.1-8b-instant",
+                "url": "https://api.groq.com/openai/v1/chat/completions",
+                "health_url": "https://api.groq.com/openai/v1/models",
+                "api_key_env": "GROQ_API_KEY",
+                "backends": [
+                    "https://api.groq.com/openai/v1/chat/completions"
+                ],
+                "enabled": true,
+                "description": "Opt-in: Llama 3.1 8B on Groq's free tier \u2014 export GROQ_API_KEY (free) to enable. Very fast hosted inference."
+            },
+            "hf-llama": {
+                "provider": "openai_compatible",
+                "model_id": "meta-llama/Llama-3.2-1B-Instruct",
+                "url": "https://router.huggingface.co/v1/chat/completions",
+                "health_url": "https://router.huggingface.co/v1/models",
+                "api_key_env": "HF_TOKEN",
+                "backends": [
+                    "https://router.huggingface.co/v1/chat/completions"
+                ],
+                "enabled": true,
+                "description": "Opt-in: Hugging Face Inference Providers (OpenAI-compatible router) \u2014 export HF_TOKEN (free tier) to enable."
+            },
+            "openrouter-free": {
+                "provider": "openai_compatible",
+                "model_id": "meta-llama/llama-3.2-3b-instruct:free",
+                "url": "https://openrouter.ai/api/v1/chat/completions",
+                "health_url": "https://openrouter.ai/api/v1/models",
+                "api_key_env": "OPENROUTER_API_KEY",
+                "backends": [
+                    "https://openrouter.ai/api/v1/chat/completions"
+                ],
+                "enabled": true,
+                "description": "Opt-in: OpenRouter free model \u2014 export OPENROUTER_API_KEY (free) to enable. Daily request caps apply."
             }
         }
     }

@@ -269,9 +269,10 @@
             <select id="chat-model" style="font-size:12px; padding:3px 8px">
               <option value="auto">auto</option>
               <option value="rag">rag</option>
-              <option value="echo">echo</option>
               <option value="tinyllama">tinyllama</option>
               <option value="granite">granite</option>
+              <option value="llama32">llama3.2</option>
+              <option value="echo">echo</option>
             </select>
             <button id="chat-clear" class="secondary" style="padding:3px 10px; font-size:12px">Clear</button>
           </span>
@@ -1266,7 +1267,9 @@ async function loadAdmin() {
       const backend = health.model_backends?.[m] || {};
       const backendCell = backend.local
         ? `<span class="hint">built-in — no backend needed</span>`
-        : `<span class="hint">${escapeHtml(backend.health_url || "—")}</span>`;
+        : backend.configured === false
+          ? `<span class="hint">opt-in — set <code>${escapeHtml(backend.api_key_env || "API key")}</code> to enable</span>`
+          : `<span class="hint">${escapeHtml(backend.health_url || "—")}</span>`;
       mh += `<tr>
         <td>${m}</td>
         <td>${ok === undefined ? badge("unknown", "gray")

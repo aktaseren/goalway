@@ -1,4 +1,7 @@
 import json
+import os
+import re
+
 import requests
 
 MODEL_REGISTRY = {}
@@ -18,6 +21,45 @@ def get_model_config(model_name: str):
 def list_models():
     return list(MODEL_REGISTRY.keys())
 
+def model_is_configured(model_config: dict) -> bool:
+    """Hosted providers declare api_key_env; without the env var the
+    model is simply not configured (not broken)."""
+    key_env = model_config.get("api_key_env", "")
+
+    if key_env and not os.getenv(key_env):
+        return False
+
+    return True
+
+
+def model_headers(model_config: dict) -> dict:
+    """
+    Per-model request headers with ${ENV} expansion.
+
+    models.json example:
+        "headers": {"Authorization": "Bearer ${GROQ_API_KEY}"}
+    """
+    headers = {}
+
+    for name, value in (model_config.get("headers") or {}).items():
+        expanded = str(value)
+
+        for match in re.findall(r"\$\{([A-Z0-9_]+)\}", expanded):
+            expanded = expanded.replace(
+                "${" + match + "}", os.getenv(match, "")
+            )
+
+        headers[name] = expanded
+
+    key_env = model_config.get("api_key_env", "")
+    api_key = os.getenv(key_env, "") if key_env else ""
+
+    if api_key and "Authorization" not in headers:
+        headers["Authorization"] = f"Bearer {api_key}"
+
+    return headers
+
+
 def check_backend_health(model_name: str, model_config: dict):
     # Local providers (e.g. the built-in "rag" model) have no backend
     # service to probe -- they are always healthy.
@@ -25,9 +67,15 @@ def check_backend_health(model_name: str, model_config: dict):
         MODEL_HEALTH[model_name] = True
         return
 
+    # Hosted provider without its API key -> not configured.
+    if not model_is_configured(model_config):
+        MODEL_HEALTH[model_name] = False
+        return
+
     try:
         response = requests.get(
             model_config["health_url"],
+            headers=model_headers(model_config),
             timeout=5
         )
         MODEL_HEALTH[model_name] = response.status_code == 200

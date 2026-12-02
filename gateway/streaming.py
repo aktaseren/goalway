@@ -31,11 +31,13 @@ def stream_response(text:str):
 def backend_stream_response(
     backend_url: str,
     payload: dict,
+    headers: dict | None = None,
     delay: float = 0.03,
 ):
     response = requests.post(
         backend_url,
         json = payload,
+        headers = headers or {},
         timeout = 600,
     )
 
@@ -50,11 +52,13 @@ def backend_stream_response(
 def stream_backend_response(
     backend_url: str,
     payload: dict,
+    backend_headers: dict | None = None,
 ):
     return StreamingResponse(
         backend_stream_response(
             backend_url,
             payload,
+            backend_headers or {},
         ),
         media_type = "text/event-stream",
     )

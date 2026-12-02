@@ -28,6 +28,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      ollama:
+        condition: service_healthy
     restart: unless-stopped
 
   echo-service:
@@ -51,5 +53,39 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # three free, CPU-friendly models served by one Ollama instance
+  ollama:
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_KEEP_ALIVE: "10m"
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+    restart: unless-stopped
+
+  # one-shot sidecar: pulls the models into the Ollama server
+  # (downloads on first start; ~4 GB, then cached in the volume)
+  model-loader:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        ollama pull tinyllama
+        ollama pull granite3.1-dense:2b
+        ollama pull llama3.2:1b
+        echo "models ready"
+    restart: "no"
+
 volumes:
   gateway-data:
+  ollama-models:

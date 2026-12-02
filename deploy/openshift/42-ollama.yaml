@@ -1,0 +1,140 @@
+# Ollama: three free, CPU-friendly models behind one service.
+#
+#   tinyllama            TinyLlama 1.1B Chat (Apache-2.0)
+#   granite3.1-dense:2b  IBM Granite 3.1 Dense 2B (Apache-2.0)
+#   llama3.2:1b          Meta Llama 3.2 1B Instruct (Llama license)
+#
+# The gateway reaches them at http://ollama:11434/v1/chat/completions
+# (OpenAI-compatible). Models download on first start into the PVC
+# (~4 GB total) — the bootstrap container pulls them alongside the
+# server and then exits.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ollama-models
+  labels:
+    app: ollama
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 15Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ollama
+  labels:
+    app: ollama
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ollama
+  template:
+    metadata:
+      labels:
+        app: ollama
+    spec:
+      containers:
+        - name: ollama
+          image: docker.io/ollama/ollama:latest
+          args: ["serve"]
+          ports:
+            - name: http
+              containerPort: 11434
+          env:
+            # one model in memory at a time (demo-friendly on CRC)
+            - name: OLLAMA_MAX_LOADED_MODELS
+              value: "1"
+            - name: OLLAMA_KEEP_ALIVE
+              value: "10m"
+            # keep $HOME writable under OpenShift's arbitrary UID and
+            # store models on the PVC
+            - name: HOME
+              value: "/tmp"
+            - name: OLLAMA_MODELS
+              value: "/models"
+          volumeMounts:
+            - name: models
+              mountPath: /models
+          livenessProbe:
+            httpGet:
+              path: /api/tags
+              port: 11434
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            failureThreshold: 10
+          readinessProbe:
+            httpGet:
+              path: /api/tags
+              port: 11434
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 500m
+              memory: 2Gi
+            limits:
+              cpu: "4"
+              memory: 6Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: ollama-models
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama
+  labels:
+    app: ollama
+spec:
+  selector:
+    app: ollama
+  ports:
+    - name: http
+      port: 11434
+      targetPort: 11434
+---
+# Model bootstrap: waits for the server, pulls the three models,
+# then exits. Safe to re-run — pulls are idempotent.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ollama-model-loader
+  labels:
+    app: ollama-model-loader
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: loader
+          image: docker.io/ollama/ollama:latest
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              until ollama list >/dev/null 2>&1; do sleep 3; done
+              ollama pull tinyllama
+              ollama pull granite3.1-dense:2b
+              ollama pull llama3.2:1b
+              echo "models ready"
+          env:
+            - name: OLLAMA_HOST
+              value: "http://ollama:11434"
+            - name: HOME
+              value: "/tmp"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi

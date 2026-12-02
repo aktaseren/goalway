@@ -8,7 +8,8 @@
 
 **An enterprise AI gateway — demonstrated on football news.**
 
-Goalway is a production-shaped AI platform: multi-model routing, hybrid RAG
+Goalway is a production-shaped AI platform: multi-model routing with three
+free CPU-run LLMs (TinyLlama, Granite, Llama 3.2 via Ollama), hybrid RAG
 with citations and claim-level hallucination checking, long-term agent
 memory with offline consolidation ("dreaming"), an MCP server, tool calling,
 multi-agent orchestration, OIDC auth with per-key quotas, Redis caching,
@@ -21,6 +22,7 @@ and fact-checked claim by claim — a concrete domain on which every layer of
 the architecture is visible.
 
 **⚡ Try it now:** `docker compose up --build` → open **http://localhost:8080/ui**
+*(first start downloads ~4 GB of model weights into a volume — cached after that)*
 
 **📡 Live news:** click **Fetch live news** in the UI (or `POST /v1/news/refresh`, or MCP `tools/call news_fetch`) to pull today's headlines from trusted sources — BBC Sport, Sky Sports, CNN Sport and TRT Spor RSS feeds — into the knowledge base. Items are source-tagged and dated, repeated fetches never duplicate, and the recency horizon reflects real publication dates. Sources are configurable via `NEWS_SOURCES`; `NEWS_REFRESH_MINUTES` schedules automatic refresh.
 
@@ -127,6 +129,47 @@ Or run the scripted end-to-end demo: `examples/demo.sh`.
 | **Enterprise** | API keys with roles + per-key quotas (hot-reloadable), OIDC/Keycloak JWT auth via JWKS, RBAC, rate limiting, Redis-backed response cache that degrades gracefully on outage, conversation memory (Redis/PostgreSQL) |
 | **Operations** | Prometheus metrics, OpenTelemetry tracing, Grafana dashboards, health/readiness probes, HPA, Helm chart, Tekton pipeline, one-command OpenShift deploy |
 
+## Models
+
+Three free, CPU-friendly language models ship with the demo, served by one
+[Ollama](https://ollama.com) instance — no GPU needed:
+
+| Registry name | Model | Params | License | Used by `model=auto` for |
+|---|---|---|---|---|
+| `tinyllama` | TinyLlama 1.1B Chat | 1.1B | Apache-2.0 | general chat (fallback) |
+| `granite` | IBM Granite 3.1 Dense | 2B | Apache-2.0 | technical / domain questions |
+| `llama32` | Meta Llama 3.2 Instruct | 1B | Llama 3.2 license | selectable in the UI |
+
+Plus two backend-free models: **`rag`** (extractive, cited answers — no weights)
+and **`echo`** (deterministic test backend for CI and smoke tests).
+
+Weights download on first start (~4 GB) into a Docker volume / 15Gi PVC and
+are cached afterwards. `model_id` in `config/models.json` maps registry names
+to backend model names (`granite` → `granite3.1-dense:2b`), so pointing an
+entry at vLLM or OpenShift AI model serving is a config change, not code.
+
+### Hosted free providers (opt-in)
+
+The registry also ships entries for free hosted inference — inert until you
+supply a (free) API key, at which point they light up in the Admin tab:
+
+| Registry name | Provider | Env var | Notes |
+|---|---|---|---|
+| `groq-llama` | Groq (Llama 3.1 8B) | `GROQ_API_KEY` | very fast LPU inference |
+| `hf-llama` | Hugging Face Inference Providers | `HF_TOKEN` | OpenAI-compatible router |
+| `openrouter-free` | OpenRouter `:free` models | `OPENROUTER_API_KEY` | daily caps apply |
+
+```bash
+export GROQ_API_KEY=gsk_...        # get one free at console.groq.com
+docker compose up -d
+```
+
+Per-model auth is declarative: entries declare `api_key_env` and may carry
+`headers` with `${ENV}` expansion (e.g. `{"Authorization": "Bearer ${GROQ_API_KEY}"}`).
+A hosted model whose key is absent reports `configured: false` instead of
+"unhealthy" — missing configuration is not a failure. The same header mechanism
+authenticates private vLLM / OpenShift AI endpoints.
+
 ## Design notes
 
 - **One tool registry, two protocols.** OpenAI tool calling and MCP are
@@ -176,8 +219,9 @@ One command (needs `oc` logged in):
 ```
 
 Includes: BuildConfig builds, ConfigMaps (hot-reloadable model registry +
-API keys), PVC for the vector store, Redis, echo model backend (no GPU
-needed), HPA (1–5 replicas), Route, optional Keycloak and a Tekton
+API keys), PVCs for the vector and model stores, Redis, the echo backend,
+**Ollama with TinyLlama + Granite + Llama 3.2** (CPU, models pulled by a
+bootstrap Job), HPA (1–5 replicas), Route, optional Keycloak and a Tekton
 CI/CD pipeline (`cicd/`).
 
 Or with Helm:
@@ -204,6 +248,7 @@ Key environment variables (see `gateway/config.py` for the full list):
 | `MATCH_LEAGUES` / `MATCH_CACHE_MINUTES` | 8 leagues / `30` | Fixtures panel sources and cache |
 | `MEMORY_ENABLED` / `MEMORY_DB_PATH` | `true` / *(empty → in-memory)* | Long-term memory store |
 | `MEMORY_DIGEST_CHARS` / `MEMORY_DREAM_MINUTES` | `1500` / `0` | Injected-layer budget / scheduled dreaming |
+| `GROQ_API_KEY` / `HF_TOKEN` / `OPENROUTER_API_KEY` | *(empty)* | Enable the opt-in hosted free models |
 | `KUBERNETES_API_URL`, `GITHUB_TOKEN`, `ARGOCD_URL/TOKEN` | *(empty)* | Enterprise tool credentials (mount from a Secret) |
 
 ## API surface
