@@ -1260,13 +1260,27 @@ async function loadAdmin() {
     keysEl.innerHTML = html + "</table>";
 
     const health = await fetch("/health").then(r => r.json());
-    let mh = `<table><tr><th>model</th><th>status</th></tr>`;
+    let mh = `<table><tr><th>model</th><th>status</th><th>backend</th></tr>`;
     (health.models || []).forEach(m => {
       const ok = health.model_health?.[m];
-      mh += `<tr><td>${m}</td><td>${ok === undefined ? badge("unknown", "gray")
-        : ok ? badge("healthy", "green") : badge("unhealthy", "red")}</td></tr>`;
+      const backend = health.model_backends?.[m] || {};
+      const backendCell = backend.local
+        ? `<span class="hint">built-in — no backend needed</span>`
+        : `<span class="hint">${escapeHtml(backend.health_url || "—")}</span>`;
+      mh += `<tr>
+        <td>${m}</td>
+        <td>${ok === undefined ? badge("unknown", "gray")
+          : ok ? badge("healthy", "green") : badge("unhealthy", "red")}</td>
+        <td>${backendCell}</td></tr>`;
     });
-    modelsEl.innerHTML = mh + "</table>";
+    mh += `</table><div class="hint" style="margin-top:8px">
+      “unhealthy” means the registry lists the model but its backend
+      service is not deployed here — the demo ships <b>echo</b> (and the
+      built-in <b>rag</b> model). Those entries power the failover demo:
+      a question routed to a missing backend fails over to a healthy one.
+      Point <code>config/models.json</code> at real vLLM / OpenShift AI
+      model-serving endpoints to make them healthy.</div>`;
+    modelsEl.innerHTML = mh;
   } catch (err) {
     keysEl.innerHTML = `<div class="error-msg">Admin endpoints need an admin API key (try redhat-demo-key): ${err.message}</div>`;
   }
