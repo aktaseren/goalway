@@ -49,7 +49,7 @@ page, no build tooling, talking to the gateway's own APIs:
 
 | Tab | What it shows |
 |---|---|
-| 💬 Chat | Three-panel dashboard — **live headlines (left) · assistant (middle) · this week's fixtures in London time (right)**. Ask *"Tell me who is last champion in champions league?"* (cited answer + freshness disclosure), *"tell me top 5 todays sport news"*, *"who do I support?"* (answered from memory), or *"I support galatasaray, any news?"* (topic-aware decline). Assistant-style UI: avatars, typing dots, citation chips, technical badges behind ⓘ |
+| 💬 Chat | Three-panel dashboard — **live headlines (left) · assistant (middle) · this week's fixtures in London time (right)**. Ask *"Tell me who is last champion in champions league?"* (cited answer + freshness disclosure), *"tell me top 5 todays sport news"*, *"who do I support?"* (answered from memory), or *"how is Manchester United this season?"* (live table stats), or *"I support galatasaray, any news?"* (topic-aware decline). Assistant-style UI: avatars, typing dots, citation chips, technical badges behind ⓘ |
 | 📚 RAG | **One-click seed of 18 real football articles** or **live fetch from BBC Sport / Sky Sports / CNN Sport / TRT Spor**, then hybrid search with **highlighted citation spans**, rerank scores, recency horizon + "no info found for \<year\>" warnings, 👍/👎 feedback |
 | 🧠 Memory | Long-term agent memory in four layers — transcripts → notes → topic index → injected digest — with a **Dream now** consolidation pass (dedupe, supersede, prune); remember/recall/forget from chat, scoped per API key |
 | 🛡️ Groundedness | Claim-by-claim fact checking with a **freshness verdict**: true claims green, *true-but-outdated* yellow, fabricated claims ("Barcelona won the final 7-0 on the moon") red — and "who won the **last** final" answered with 2024 gets flagged **wrong answer (out of date)** with the expected 2025 answer shown |
@@ -126,6 +126,7 @@ Or run the scripted end-to-end demo: `examples/demo.sh`.
 | **Agents & tools** | Tool registry with JSON-schema validation and RBAC gating — one registry serves OpenAI-style tool calling **and** the MCP server (`POST /mcp`, JSON-RPC 2.0); Kubernetes/OpenShift, GitHub, ArgoCD and news tools; planner→researcher→executor→reviewer orchestration with per-role metrics |
 | **Long-term memory** | Agent memory distinct from the knowledge base: notes learned from sessions with provenance (`source_conversation`), explicit *remember*/*forget* instructions, preference extraction, dedupe + contradiction supersession, note budget pruning, topic index, and a budgeted injected digest — maintained by on-demand or scheduled **dreaming** over transcripts, per the Anthropic memory-hierarchy model |
 | **Fixtures** | This week's matches across eight leagues (Premier League, Champions League, Europa League, La Liga, Serie A, Bundesliga, Ligue 1, Süper Lig) from the key-free ESPN scoreboard API — grouped by **Europe/London** date as Today / Tomorrow / weekday, with LIVE state and final scores, cached 30 minutes |
+| **Team statistics** | Premier League table and per-team stats from ESPN's key-free standings API — *"how is Manchester United this season?"* answers with position, points, W/D/L, goals, goal difference, neighbours and the leader, stamped **as of <date>**; a 30-minute live cache, never embedded (standings change every matchday) |
 | **Enterprise** | API keys with roles + per-key quotas (hot-reloadable), OIDC/Keycloak JWT auth via JWKS, RBAC, rate limiting, Redis-backed response cache that degrades gracefully on outage, conversation memory (Redis/PostgreSQL) |
 | **Operations** | Prometheus metrics, OpenTelemetry tracing, Grafana dashboards, health/readiness probes, HPA, Helm chart, Tekton pipeline, one-command OpenShift deploy |
 
@@ -204,6 +205,11 @@ authenticates private vLLM / OpenShift AI endpoints.
   deduped and contradictions superseded (never two live 'favourite team'
   notes); the digest injected into answers is capped by a character budget,
   with overflow left below, searchable but not preloaded.
+- **Live data stays live.** Standings and fixtures change constantly, so
+  they are fetched live with a short cache and an explicit *as of* date —
+  never embedded into the knowledge base, where they would be stale within
+  hours. Memory is for what persists, the KB for news, live endpoints for
+  the current table.
 - **Honest no-answers.** Questions outside the knowledge base get a
   topic-aware decline that names what couldn't be found — after one live
   fetch attempt for news questions — instead of marginally-related quotes.
@@ -257,6 +263,7 @@ Key environment variables (see `gateway/config.py` for the full list):
 - `POST /v1/rag/ingest`, `POST /v1/rag/search` — citations + rerank + recency horizon
 - `POST /v1/news/refresh`, `GET /v1/news/latest` — fetch live news / newest headlines from the sources
 - `GET /v1/matches?days=7` — this week's fixtures grouped by London date
+- `GET /v1/standings?team=...` — live league table / team statistics (ESPN, key-free)
 - `POST /v1/rag/evaluate`, `POST /v1/rag/feedback`, `GET /v1/rag/feedback/stats`
 - `POST /v1/rag/groundedness` — hallucination detection
 - `POST /v1/agents/run` — multi-agent orchestration

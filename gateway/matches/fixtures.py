@@ -21,6 +21,12 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from gateway.config import (
+    MATCH_CACHE_MINUTES,
+    NEWS_MAX_ITEMS,
+    NEWS_TIMEOUT_SECONDS,
+)
+
 logger = logging.getLogger("goalway.matches")
 
 ESPN_BASE = (
@@ -137,7 +143,7 @@ def _parse_event(event: dict, league_code: str) -> dict:
 
 
 def _cache_ttl_seconds() -> float:
-    return float(os.getenv("MATCH_CACHE_MINUTES", "30")) * 60
+    return float(MATCH_CACHE_MINUTES) * 60
 
 
 def get_week_matches(

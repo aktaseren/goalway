@@ -78,6 +78,9 @@ NEWS_TIMEOUT_SECONDS = float(os.getenv("NEWS_TIMEOUT_SECONDS", "15"))
 # Scheduled background refresh in minutes; 0 = fetch only on demand
 NEWS_REFRESH_MINUTES = float(os.getenv("NEWS_REFRESH_MINUTES", "0"))
 
+# Fixtures + standings cache (ESPN, London-time panels)
+MATCH_CACHE_MINUTES = int(os.getenv("MATCH_CACHE_MINUTES", "30"))
+
 # Long-term agent memory (notes learned from user conversations)
 MEMORY_ENABLED = os.getenv("MEMORY_ENABLED", "true").lower() == "true"
 MEMORY_DB_PATH = os.getenv("MEMORY_DB_PATH", "")  # empty -> in-memory

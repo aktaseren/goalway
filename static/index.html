@@ -940,6 +940,7 @@ async function sendChat() {
     const badges = [
       badge(g.model || $("chat-model").value, "gray"),
       g.memory ? badge("memory: " + g.memory.action, "green") : "",
+      g.stats ? badge("stats · " + g.stats.as_of, "blue") : "",
       g.cache === "hit" ? badge("cache hit", "blue") : badge("cache miss", "gray"),
       g.latency_ms != null ? badge(`${g.latency_ms} ms`, "gray") : "",
       g.failover_from ? badge(`failover: ${g.failover_from} → ${g.model}`, "yellow") : "",

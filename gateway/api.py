@@ -466,6 +466,46 @@ def _note_dict(note) -> dict:
     }
 
 
+@rag_router.get("/v1/standings")
+def standings(
+    league: str = "eng.1",
+    team: str = "",
+    force: bool = False,
+    auth: AuthContext = Depends(get_auth_context),
+):
+    """
+    League table (ESPN, key-free) with an optional team focus.
+
+    Standings are live data with a 30-minute cache — never embedded
+    into the knowledge base, because they change every matchday.
+    """
+    require_permission(auth, "rag.search")
+
+    from gateway.stats.standings import (
+        find_team,
+        format_team_stats,
+        get_standings,
+    )
+
+    data = get_standings(league=league, force=force)
+
+    response = dict(data)
+
+    if team:
+        row = find_team(data["table"], team)
+
+        if row is None:
+            raise HTTPException(
+                status_code=404,
+                detail={"error": f"Team not found in {league}: {team}"},
+            )
+
+        response["team"] = row
+        response["summary"] = format_team_stats(row)
+
+    return response
+
+
 @rag_router.get("/v1/memory")
 def memory_list(
     auth: AuthContext = Depends(get_auth_context),
@@ -1070,6 +1110,28 @@ def rag_chat_completion(
 
     request_id = str(uuid.uuid4())
     conversation_id = req.conversation_id or create_conversation_id()
+
+    # Live team statistics (standings change every matchday —
+    # fetched live with a short cache, never embedded).
+    from gateway.stats.answer import stats_interaction
+
+    stats_reply = stats_interaction(prompt)
+
+    if stats_reply is not None:
+        stats_reply["gateway"]["request_id"] = request_id
+        stats_reply["gateway"]["conversation_id"] = conversation_id
+        stats_reply["gateway"]["owner"] = owner
+
+        add_messages(conversation_id, req.messages)
+        add_assistant_message(
+            conversation_id,
+            stats_reply["choices"][0]["message"]["content"],
+        )
+
+        MODEL_REQUESTS.labels(model=model).inc()
+        REQUEST_COUNTER.labels(model=model).inc()
+
+        return stats_reply
 
     # Long-term memory: the injected-context layer.
     from gateway.config import MEMORY_ENABLED
