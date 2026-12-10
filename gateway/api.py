@@ -1456,9 +1456,10 @@ def _decline_message(prompt: str, horizon: int | None) -> str:
         return (
             f"I don't have any news about {topic} in my knowledge base"
             + (f" (news through {horizon})" if horizon else "")
-            + ". My sources are BBC Sport, Sky Sports, CNN Sport and "
-            "TRT Spor — they may not cover it. Try fetching live "
-            "news, or ask 'top 5 news' to see what they do cover. "
+            + ". My sources are BBC Sport, Sky Sports, CNN Sport, "
+            "TRT Spor and UEFA.com — they may not cover it. Try "
+            "fetching live news, or ask 'top 5 news' to see what they "
+            "do cover. "
             "For open-ended chat, pick a general model "
             "(tinyllama · granite · llama3.2)."
         )

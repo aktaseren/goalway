@@ -193,7 +193,7 @@ def test_news_decline_names_the_topic(monkeypatch):
     content = response.json()["choices"][0]["message"]["content"]
 
     assert "news about galatasaray" in content
-    assert "BBC Sport, Sky Sports, CNN Sport and TRT Spor" in content
+    assert "BBC Sport, Sky Sports, CNN Sport, TRT Spor and UEFA.com" in content
 
 
 def test_news_query_triggers_one_auto_refresh(monkeypatch):

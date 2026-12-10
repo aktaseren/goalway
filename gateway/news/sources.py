@@ -32,6 +32,27 @@ DEFAULT_SOURCES = [
         "name": "trt-spor",
         "url": "https://www.trthaber.com/spor_articles.rss",
     },
+    # UEFA.com competition news. UEFA's site is an Akamai-protected
+    # single-page app that resets non-browser clients, and it no
+    # longer publishes RSS — Google News' RSS search, restricted to
+    # the competition path, delivers the same UEFA.com articles over
+    # a stable, key-free feed.
+    {
+        "name": "uefa-champions-league",
+        "url": (
+            "https://news.google.com/rss/search?"
+            "q=site%3Auefa.com%2Fuefachampionsleague"
+            "&hl=en-GB&gl=GB&ceid=GB:en"
+        ),
+    },
+    {
+        "name": "uefa-europa-league",
+        "url": (
+            "https://news.google.com/rss/search?"
+            "q=site%3Auefa.com%2Fuefaeuropaleague"
+            "&hl=en-GB&gl=GB&ceid=GB:en"
+        ),
+    },
 ]
 
 

@@ -24,7 +24,7 @@ the architecture is visible.
 **⚡ Try it now:** `docker compose up --build` → open **http://localhost:8080/ui**
 *(first start downloads ~4 GB of model weights into a volume — cached after that)*
 
-**📡 Live news:** click **Fetch live news** in the UI (or `POST /v1/news/refresh`, or MCP `tools/call news_fetch`) to pull today's headlines from trusted sources — BBC Sport, Sky Sports, CNN Sport and TRT Spor RSS feeds — into the knowledge base. Items are source-tagged and dated, repeated fetches never duplicate, and the recency horizon reflects real publication dates. Sources are configurable via `NEWS_SOURCES`; `NEWS_REFRESH_MINUTES` schedules automatic refresh.
+**📡 Live news:** click **Fetch live news** in the UI (or `POST /v1/news/refresh`, or MCP `tools/call news_fetch`) to pull today's headlines from trusted sources — BBC Sport, Sky Sports, CNN Sport, TRT Spor, and UEFA.com's Champions League / Europa League news (delivered via Google News RSS; UEFA's site blocks automated clients and no longer publishes RSS) — into the knowledge base. Items are source-tagged and dated, repeated fetches never duplicate, and the recency horizon reflects real publication dates. Sources are configurable via `NEWS_SOURCES`; `NEWS_REFRESH_MINUTES` schedules automatic refresh.
 
 ```mermaid
 flowchart LR
@@ -50,7 +50,7 @@ page, no build tooling, talking to the gateway's own APIs:
 | Tab | What it shows |
 |---|---|
 | 💬 Chat | Three-panel dashboard — **live headlines (left) · assistant (middle) · this week's fixtures in London time (right)**. Ask *"Tell me who is last champion in champions league?"* (cited answer + freshness disclosure), *"tell me top 5 todays sport news"*, *"who do I support?"* (answered from memory), or *"how is Manchester United this season?"* (live table stats), or *"I support galatasaray, any news?"* (topic-aware decline). Assistant-style UI: avatars, typing dots, citation chips, technical badges behind ⓘ |
-| 📚 RAG | **One-click seed of 18 real football articles** or **live fetch from BBC Sport / Sky Sports / CNN Sport / TRT Spor**, then hybrid search with **highlighted citation spans**, rerank scores, recency horizon + "no info found for \<year\>" warnings, 👍/👎 feedback |
+| 📚 RAG | **One-click seed of 18 real football articles** or **live fetch from BBC Sport / Sky Sports / CNN Sport / TRT Spor / UEFA.com**, then hybrid search with **highlighted citation spans**, rerank scores, recency horizon + "no info found for \<year\>" warnings, 👍/👎 feedback |
 | 🧠 Memory | Long-term agent memory in four layers — transcripts → notes → topic index → injected digest — with a **Dream now** consolidation pass (dedupe, supersede, prune); remember/recall/forget from chat, scoped per API key |
 | 🛡️ Groundedness | Claim-by-claim fact checking with a **freshness verdict**: true claims green, *true-but-outdated* yellow, fabricated claims ("Barcelona won the final 7-0 on the moon") red — and "who won the **last** final" answered with 2024 gets flagged **wrong answer (out of date)** with the expected 2025 answer shown |
 | 🔌 MCP | Initialize → list tools → call tools (JSON-RPC 2.0), e.g. `news_fetch` |
@@ -119,7 +119,7 @@ Or run the scripted end-to-end demo: `examples/demo.sh`.
 | Area | Capability |
 |---|---|
 | **Gateway** | OpenAI-compatible chat + streaming, intelligent routing (`model=auto`), health-aware failover, circuit breaker, retries, load balancing, provider plugins (vLLM, Ollama, any OpenAI-compatible server) |
-| **Live news** | RSS ingestion from trusted sources (BBC Sport, Sky Sports, CNN Sport, TRT Spor — configurable via `NEWS_SOURCES`), source-tagged and dated documents, immutable-item dedup, on-demand fetch (REST + MCP tool + chat tool calling) and optional scheduled refresh, auto-fetch before declining on news questions |
+| **Live news** | RSS ingestion from trusted sources (BBC Sport, Sky Sports, CNN Sport, TRT Spor, UEFA Champions League & Europa League — configurable via `NEWS_SOURCES`), source-tagged and dated documents, immutable-item dedup, on-demand fetch (REST + MCP tool + chat tool calling) and optional scheduled refresh, auto-fetch before declining on news questions |
 | **RAG** | Document ingest with sentence-aware chunking, pluggable embeddings (Ollama, HuggingFace, TEI, OpenAI-compatible), hybrid retrieval (BM25 + vector + RRF), second-stage reranking (lexical + cross-encoder), citations with exact source spans, metadata filtering, **source-aware retrieval** ("turkish news" filters by feed across the language boundary) |
 | **Answer quality** | Built-in extractive QA with citations and freshness disclosure, **question-shape awareness** (single-answer quotes / list questions answer with whole documents / enumerations return N numbered items), relevance gating with honest topic-aware declines, claim-level groundedness/hallucination detection (IDF-weighted), LLM-as-judge with deterministic fallback, evaluation harness (recall@k, precision@k, MRR, nDCG), user feedback loop |
 | **Temporal honesty** | Recency-intent queries ("who won the last final") ordered newest-first, knowledge-horizon disclosure, explicit "No info found for \<year\>" warnings when the knowledge base is behind the present |
@@ -249,7 +249,7 @@ Key environment variables (see `gateway/config.py` for the full list):
 | `QUOTA_ENABLED` / `DEFAULT_QUOTA_REQUESTS` | `true` / `1000` | Per-key daily quotas |
 | `RAG_RERANKER` | `lexical` | `cross_encoder` needs `CROSS_ENCODER_URL` |
 | `TOOLS_ENABLED` / `MCP_ENABLED` | `true` | Tool calling and MCP server |
-| `NEWS_SOURCES` | BBC · Sky · CNN · TRT | JSON list of `{name, url}` RSS feeds |
+| `NEWS_SOURCES` | BBC · Sky · CNN · TRT · UEFA (CL/EL) | JSON list of `{name, url}` RSS feeds |
 | `NEWS_MAX_ITEMS` / `NEWS_REFRESH_MINUTES` | `10` / `0` | Items per fetch / scheduled refresh (0 = on demand) |
 | `MATCH_LEAGUES` / `MATCH_CACHE_MINUTES` | 8 leagues / `30` | Fixtures panel sources and cache |
 | `MEMORY_ENABLED` / `MEMORY_DB_PATH` | `true` / *(empty → in-memory)* | Long-term memory store |

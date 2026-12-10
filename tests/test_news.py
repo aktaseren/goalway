@@ -169,6 +169,8 @@ def test_default_sources_configured():
     assert "sky-sports-football" in names
     assert "cnn-sport" in names
     assert "trt-spor" in names
+    assert "uefa-champions-league" in names
+    assert "uefa-europa-league" in names
 
 
 def test_news_latest_endpoint(monkeypatch):
